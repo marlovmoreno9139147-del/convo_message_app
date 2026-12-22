@@ -17,6 +17,7 @@ import '../widgets/profile_header.dart';
 import '../widgets/profile_section_card.dart';
 import '../widgets/profile_settings_tile.dart';
 import 'edit_profile_screen.dart';
+import 'privacy_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -111,8 +112,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   void _handlePrivacy() {
-    // TODO: Navigate to Privacy screen.
-    debugPrint('Privacy tapped.');
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => PrivacyScreen(initialProfile: _latestProfile),
+      ),
+    );
   }
 
   void _handleNotifications() {

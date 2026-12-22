@@ -9,6 +9,8 @@ import '../../../core/constants/cloudinary_config.dart';
 import '../../../core/services/cloudinary_service.dart';
 import '../models/user_profile.dart';
 import '../utils/profile_validators.dart';
+import '../models/blocked_user.dart';
+import '../models/privacy_settings.dart';
 
 class ProfileFailure implements Exception {
   const ProfileFailure(this.message);
@@ -27,6 +29,19 @@ class ProfileService {
     'image/png': 'png',
     'image/webp': 'webp',
   };
+  static const Set<String> _allowedPrivacyKeys = {
+    'showOnlineStatus',
+    'readReceipts',
+    'discoverableInSearch',
+    'allowQrDiscovery',
+    'messageAudience',
+    'storyAudience',
+    'photoAudience',
+    'groupInviteAudience',
+  };
+
+  CollectionReference<Map<String, dynamic>> _blockedUsers(String uid) =>
+      _users.doc(uid).collection('blockedUsers');
 
   FirebaseFirestore get _db => FirebaseFirestore.instance;
   FirebaseAuth get _auth => FirebaseAuth.instance;
@@ -109,6 +124,7 @@ class ProfileService {
               'photoUrl': user.photoURL ?? '',
               'photoPublicId': '',
               'qrToken': qrToken,
+              'privacy': const PrivacySettings().toMap(),
               'isOnline': true,
               'lastSeen': FieldValue.serverTimestamp(),
               'createdAt': FieldValue.serverTimestamp(),
@@ -329,6 +345,61 @@ class ProfileService {
         }
         tx.delete(userRef);
       });
+    } on FirebaseException catch (e) {
+      throw ProfileFailure(_mapFirebaseError(e));
+    }
+  }
+
+  /// Updates a single key inside `users/{uid}.privacy` using dot notation
+  /// (creates the map automatically if the user doc predates Privacy).
+  Future<void> updatePrivacySetting({
+    required String key,
+    required Object value,
+  }) async {
+    if (!_allowedPrivacyKeys.contains(key)) {
+      throw ProfileFailure('Unsupported privacy setting: $key');
+    }
+
+    final user = _requireUser();
+    try {
+      await _users.doc(user.uid).update({
+        'privacy.$key': value,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    } on FirebaseException catch (e) {
+      throw ProfileFailure(_mapFirebaseError(e));
+    }
+  }
+
+  /// Rotates `users/{uid}.qrToken` so any previously shared QR code stops working.
+  Future<String> resetQrToken() async {
+    final user = _requireUser();
+    final newToken = _generateQrToken();
+
+    try {
+      await _users.doc(user.uid).update({
+        'qrToken': newToken,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+      return newToken;
+    } on FirebaseException catch (e) {
+      throw ProfileFailure(_mapFirebaseError(e));
+    }
+  }
+
+  /// Real-time stream of accounts blocked by [uid].
+  Stream<List<BlockedUser>> streamBlockedUsers(String uid) {
+    return _blockedUsers(uid)
+        .orderBy('blockedAt', descending: true)
+        .snapshots()
+        .map((snap) => snap.docs.map(BlockedUser.fromFirestore).toList());
+  }
+
+  /// Removes [blockedUid] from the signed-in user's `blockedUsers` subcollection.
+  Future<void> unblockUser(String blockedUid) async {
+    final user = _requireUser();
+    try {
+      await _blockedUsers(user.uid).doc(blockedUid).delete();
     } on FirebaseException catch (e) {
       throw ProfileFailure(_mapFirebaseError(e));
     }

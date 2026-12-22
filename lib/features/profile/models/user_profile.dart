@@ -1,5 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import 'privacy_settings.dart';
+
 class UserProfile {
   const UserProfile({
     required this.uid,
@@ -14,6 +16,7 @@ class UserProfile {
     this.lastSeen,
     this.createdAt,
     this.updatedAt,
+    this.privacy = const PrivacySettings(),
   });
 
   final String uid;
@@ -28,7 +31,7 @@ class UserProfile {
   final DateTime? lastSeen;
   final DateTime? createdAt;
   final DateTime? updatedAt;
-
+  final PrivacySettings privacy;
   String get handle => '@$username';
   bool get hasPhoto => photoUrl.trim().isNotEmpty;
 
@@ -46,6 +49,9 @@ class UserProfile {
       bio: (data['bio'] as String?) ?? '',
       qrToken: (data['qrToken'] as String?) ?? '',
       isOnline: (data['isOnline'] as bool?) ?? false,
+      privacy: PrivacySettings.fromMap(
+        data['privacy'] as Map<String, dynamic>?,
+      ),
       lastSeen: (data['lastSeen'] as Timestamp?)?.toDate(),
       createdAt: (data['createdAt'] as Timestamp?)?.toDate(),
       updatedAt: (data['updatedAt'] as Timestamp?)?.toDate(),
@@ -64,6 +70,7 @@ class UserProfile {
     DateTime? lastSeen,
     DateTime? createdAt,
     DateTime? updatedAt,
+    PrivacySettings? privacy,
   }) {
     return UserProfile(
       uid: uid,
@@ -78,6 +85,7 @@ class UserProfile {
       lastSeen: lastSeen ?? this.lastSeen,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
+      privacy: privacy ?? this.privacy,
     );
   }
 }
