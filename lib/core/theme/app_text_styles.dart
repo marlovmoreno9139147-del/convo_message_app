@@ -78,4 +78,39 @@ abstract final class AppTextStyles {
     fontSize: 10.5,
     color: AppColors.chipText,
   );
+
+  static final TextStyle storyLabel = AppFontStyle.regular.copyWith(
+    fontSize: 12.5,
+    color: AppColors.textPrimary,
+  );
+
+  static final TextStyle filterChipLabel = AppFontStyle.medium.copyWith(
+    fontSize: 13.5,
+    color: AppColors.textPrimary,
+  );
+
+  static final TextStyle chatTitle = AppFontStyle.semiBold.copyWith(
+    fontSize: 15,
+    color: AppColors.textPrimary,
+  );
+
+  static final TextStyle chatSubtitle = AppFontStyle.regular.copyWith(
+    fontSize: 13,
+    color: AppColors.textSecondary,
+  );
+
+  static final TextStyle chatTime = AppFontStyle.regular.copyWith(
+    fontSize: 12,
+    color: AppColors.textSecondary,
+  );
+
+  static final TextStyle emptyTitle = AppFontStyle.semiBold.copyWith(
+    fontSize: 16,
+    color: AppColors.textPrimary,
+  );
+
+  static final TextStyle emptySubtitle = AppFontStyle.regular.copyWith(
+    fontSize: 13.5,
+    color: AppColors.textMuted,
+  );
 }

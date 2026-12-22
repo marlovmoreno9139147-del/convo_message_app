@@ -3,33 +3,74 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../../shared/utils/app_snackbar.dart';
 import '../../../shared/widgets/atoms/app_brand_mark.dart';
 import '../../../shared/widgets/atoms/app_divider_label.dart';
 import '../../../shared/widgets/atoms/app_google_icon.dart';
 import '../../../shared/widgets/atoms/app_social_button.dart';
+import '../../home/screens/home_screen.dart';
+import '../services/auth_service.dart';
 import '../widgets/auth_footer_link.dart';
 import '../widgets/signup_form.dart';
 import 'login_screen.dart';
 
-class SignUpScreen extends StatelessWidget {
+class SignUpScreen extends StatefulWidget {
   const SignUpScreen({super.key});
 
+  @override
+  State<SignUpScreen> createState() => _SignUpScreenState();
+}
+
+class _SignUpScreenState extends State<SignUpScreen> {
+  final AuthService _authService = AuthService();
+  bool _isLoading = false;
+
+  Future<void> _runAuthAction(
+    Future<Object?> Function() action, {
+    required String successMessage,
+  }) async {
+    if (_isLoading) return;
+    setState(() => _isLoading = true);
+
+    try {
+      final result = await action();
+      if (!mounted || result == null) return;
+      AppSnackBar.showSuccess(context, successMessage);
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute<void>(builder: (_) => const HomeScreen()),
+        (_) => false,
+      );
+    } on AuthFailure catch (e) {
+      if (!mounted) return;
+      AppSnackBar.showError(context, e.message);
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
   void _handleCreateAccount(String email, String password) {
-    // TODO: Connect FirebaseAuth.instance.createUserWithEmailAndPassword.
-    debugPrint('Create Account tapped for $email');
+    _runAuthAction(
+      () => _authService.signUpWithEmail(email: email, password: password),
+      successMessage: 'Account created for $email',
+    );
   }
 
   void _handleGoogleSignUp() {
-    // TODO: Connect Google Sign-In + FirebaseAuth credential flow.
-    debugPrint('Continue with Google tapped.');
+    _runAuthAction(
+      _authService.signInWithGoogle,
+      successMessage: 'Signed in with Google',
+    );
   }
 
   void _handleFacebookSignUp() {
-    // TODO: Connect FacebookAuthProvider sign-in flow.
-    debugPrint('Continue with Facebook tapped.');
+    _runAuthAction(
+      _authService.signInWithFacebook,
+      successMessage: 'Signed in with Facebook',
+    );
   }
 
-  void _handleGoToLogin(BuildContext context) {
+  void _handleGoToLogin() {
+    if (_isLoading) return;
     if (Navigator.of(context).canPop()) {
       Navigator.of(context).pop();
       return;
@@ -47,73 +88,82 @@ class SignUpScreen extends StatelessWidget {
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 480),
-            child: SingleChildScrollView(
-              physics: const ClampingScrollPhysics(),
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.lg,
-                vertical: AppSpacing.lg,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const SizedBox(height: AppSpacing.sm),
-                  const Center(
-                    child: AppBrandMark(
-                      logoSize: AppSpacing.authLogoSize,
-                      showWordmark: false,
+            child: ScrollConfiguration(
+              behavior: ScrollConfiguration.of(context)
+                  .copyWith(overscroll: false),
+              child: SingleChildScrollView(
+                physics: const ClampingScrollPhysics(),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.lg,
+                  vertical: AppSpacing.lg,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const SizedBox(height: AppSpacing.sm),
+                    const Center(
+                      child: AppBrandMark(
+                        logoSize: AppSpacing.authLogoSize,
+                        showWordmark: false,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  Text(
-                    'Create your account',
-                    textAlign: TextAlign.center,
-                    style: AppTextStyles.headingLarge,
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  Text(
-                    'Join Convo and start chatting instantly',
-                    textAlign: TextAlign.center,
-                    style: AppTextStyles.bodyLarge,
-                  ),
-                  const SizedBox(height: AppSpacing.xl),
-                  SignUpForm(onSubmit: _handleCreateAccount),
-                  const SizedBox(height: AppSpacing.lg),
-                  const AppDividerLabel(label: 'or continue with'),
-                  const SizedBox(height: AppSpacing.lg),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: AppSocialButton(
-                          label: 'Google',
-                          icon: const AppGoogleIcon(size: 20),
-                          backgroundColor: AppColors.googleBg,
-                          foregroundColor: AppColors.googleText,
-                          onPressed: _handleGoogleSignUp,
-                        ),
-                      ),
-                      const SizedBox(width: AppSpacing.md),
-                      Expanded(
-                        child: AppSocialButton(
-                          label: 'Facebook',
-                          icon: const Icon(
-                            Icons.facebook,
-                            size: 22,
-                            color: AppColors.textPrimary,
+                    const SizedBox(height: AppSpacing.md),
+                    Text(
+                      'Create your account',
+                      textAlign: TextAlign.center,
+                      style: AppTextStyles.headingLarge,
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    Text(
+                      'Join Convo and start chatting instantly',
+                      textAlign: TextAlign.center,
+                      style: AppTextStyles.bodyLarge,
+                    ),
+                    const SizedBox(height: AppSpacing.xl),
+                    SignUpForm(
+                      isLoading: _isLoading,
+                      onSubmit: _handleCreateAccount,
+                    ),
+                    const SizedBox(height: AppSpacing.lg),
+                    const AppDividerLabel(label: 'or continue with'),
+                    const SizedBox(height: AppSpacing.lg),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: AppSocialButton(
+                            label: 'Google',
+                            icon: const AppGoogleIcon(size: 20),
+                            backgroundColor: AppColors.googleBg,
+                            foregroundColor: AppColors.googleText,
+                            onPressed: _isLoading ? null : _handleGoogleSignUp,
                           ),
-                          backgroundColor: AppColors.facebookBg,
-                          foregroundColor: AppColors.textPrimary,
-                          onPressed: _handleFacebookSignUp,
                         ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: AppSpacing.lg),
-                  AuthFooterLink(
-                    prompt: 'Already have an account?',
-                    actionLabel: 'Login',
-                    onTap: () => _handleGoToLogin(context),
-                  ),
-                ],
+                        const SizedBox(width: AppSpacing.md),
+                        Expanded(
+                          child: AppSocialButton(
+                            label: 'Facebook',
+                            icon: const Icon(
+                              Icons.facebook,
+                              size: 22,
+                              color: AppColors.textPrimary,
+                            ),
+                            backgroundColor: AppColors.facebookBg,
+                            foregroundColor: AppColors.textPrimary,
+                            onPressed: _isLoading
+                                ? null
+                                : _handleFacebookSignUp,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.lg),
+                    AuthFooterLink(
+                      prompt: 'Already have an account?',
+                      actionLabel: 'Login',
+                      onTap: _handleGoToLogin,
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

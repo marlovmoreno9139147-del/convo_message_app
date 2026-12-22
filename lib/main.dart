@@ -1,12 +1,15 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'core/theme/app_colors.dart';
 import 'core/theme/app_theme.dart';
-import 'features/onboarding/screens/onboarding_screen.dart';
+import 'firebase_options.dart';
+import 'features/auth/screens/auth_gate.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   SystemChrome.setSystemUIOverlayStyle(
     const SystemUiOverlayStyle(
       statusBarColor: Colors.transparent,
@@ -20,7 +23,9 @@ void main() {
 }
 
 class ConvoApp extends StatelessWidget {
-  const ConvoApp({super.key});
+  const ConvoApp({super.key, this.home});
+
+  final Widget? home;
 
   @override
   Widget build(BuildContext context) {
@@ -28,7 +33,7 @@ class ConvoApp extends StatelessWidget {
       title: 'Convo',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.dark,
-      home: const OnboardingScreen(),
+      home: home ?? const AuthGate(),
     );
   }
 }

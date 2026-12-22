@@ -11,10 +11,12 @@ class LoginForm extends StatefulWidget {
     super.key,
     required this.onSubmit,
     required this.onForgotPassword,
+    this.isLoading = false,
   });
 
   final void Function(String email, String password) onSubmit;
   final VoidCallback onForgotPassword;
+  final bool isLoading;
 
   @override
   State<LoginForm> createState() => _LoginFormState();
@@ -87,7 +89,10 @@ class _LoginFormState extends State<LoginForm> {
             ),
           ),
           const SizedBox(height: 36),
-          AppPrimaryButton(label: 'Log In', onPressed: _handleSubmit),
+          AppPrimaryButton(
+            label: widget.isLoading ? 'Logging In...' : 'Log In',
+            onPressed: widget.isLoading ? null : _handleSubmit,
+          ),
         ],
       ),
     );

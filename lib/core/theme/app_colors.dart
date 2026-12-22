@@ -5,6 +5,9 @@ abstract final class AppColors {
   static const Color background = Color(0xFF0B1220);
   static const Color inputFill = Color(0xFF151F30);
   static const Color inputBorder = Color(0xFF334155);
+  static const Color searchFill = Color(0xFF283344);
+  static const Color navBarBg = Color(0xFF2F3A4B);
+  static const Color avatarPlaceholder = Color(0xFFD9D9D9);
 
   // Brand & Accents
   static const Color primary = Color(0xFF3B82F6);
@@ -13,6 +16,14 @@ abstract final class AppColors {
   static const Color indicatorInactive = Color(0xFF737D8C);
   static const Color dividerLine = Color(0xFFCBD5E1);
   static const Color success = Color(0xFF10B981);
+  static const Color online = Color(0xFF00E63A);
+
+  // Navigation & Filter Chips
+  static const Color navActiveBg = Color(0xFFC5B4FF);
+  static const Color navActiveIcon = Color(0xFF0F172A);
+  static const Color filterActiveBg = Color(0xFF264273);
+  static const Color filterInactiveBg = Color(0xFF172133);
+  static const Color filterBorder = Color(0xFF475569);
 
   // Social Buttons
   static const Color googleBg = Color(0xFFFFFFFF);

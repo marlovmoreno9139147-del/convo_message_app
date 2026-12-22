@@ -1,0 +1,54 @@
+{
+  "project_info": {
+    "project_number": "921933390209",
+    "project_id": "convo-app-60562",
+    "storage_bucket": "convo-app-60562.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:921933390209:android:79d22b369af18d2b2f0880",
+        "android_client_info": {
+          "package_name": "com.example.convo"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "921933390209-18br5jgkqfirgujsum7ovf9flj8o9c16.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.convo",
+            "certificate_hash": "326cf18edc321a21da856325dce06d19bf3c40a2"
+          }
+        },
+        {
+          "client_id": "921933390209-7dpflccusd8d9k8em6lr701m47sn7ua1.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAD2tFWHqh6Q-taCSl2C_Ks3M2qgGsQelo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "921933390209-7dpflccusd8d9k8em6lr701m47sn7ua1.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "921933390209-51nhmjdpfpmu3nm8rikf46kp48ib5mo0.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.convo"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

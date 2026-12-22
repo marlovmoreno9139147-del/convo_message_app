@@ -6,9 +6,10 @@ import '../../../shared/widgets/atoms/app_text_field.dart';
 import 'password_requirements_row.dart';
 
 class SignUpForm extends StatefulWidget {
-  const SignUpForm({super.key, required this.onSubmit});
+  const SignUpForm({super.key, required this.onSubmit, this.isLoading = false});
 
   final void Function(String email, String password) onSubmit;
+  final bool isLoading;
 
   @override
   State<SignUpForm> createState() => _SignUpFormState();
@@ -128,7 +129,10 @@ class _SignUpFormState extends State<SignUpForm> {
             },
           ),
           const SizedBox(height: AppSpacing.xl),
-          AppPrimaryButton(label: 'Create Account', onPressed: _handleSubmit),
+          AppPrimaryButton(
+            label: widget.isLoading ? 'Creating Account...' : 'Create Account',
+            onPressed: widget.isLoading ? null : _handleSubmit,
+          ),
         ],
       ),
     );

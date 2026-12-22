@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Convo</string>
+    <string name="facebook_app_id">1511036064499987</string>
+    <string name="fb_login_protocol_scheme">fb1511036064499987</string>
+    <string name="facebook_client_token">08214f9ac9e04b8f4867181cbff0dce7</string>
+</resources>

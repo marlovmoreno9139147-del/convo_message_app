@@ -15,4 +15,12 @@ abstract final class AppSpacing {
   static const double inputRadius = 12.0;
   static const double logoSize = 38.0;
   static const double authLogoSize = 92.0;
+
+  // Home sizing
+  static const double avatarSm = 40.0;
+  static const double avatarMd = 56.0;
+  static const double avatarLg = 68.0;
+  static const double searchHeight = 46.0;
+  static const double navBarHeight = 64.0;
+  static const double fabSize = 64.0;
 }
