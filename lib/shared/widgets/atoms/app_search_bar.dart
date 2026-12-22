@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../../core/theme/convo_palette.dart';
 
 class AppSearchBar extends StatelessWidget {
   const AppSearchBar({
@@ -24,30 +24,32 @@ class AppSearchBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
+
     return Container(
       height: AppSpacing.searchHeight,
       padding: const EdgeInsets.only(left: AppSpacing.md, right: AppSpacing.sm),
       decoration: BoxDecoration(
-        color: AppColors.searchFill,
+        color: palette.searchFill,
         borderRadius: BorderRadius.circular(100),
       ),
       child: Row(
         children: [
-          const Icon(
-            Icons.search_rounded,
-            size: 20,
-            color: AppColors.textMuted,
-          ),
+          Icon(Icons.search_rounded, size: 20, color: palette.textMuted),
           const SizedBox(width: AppSpacing.sm),
           Expanded(
             child: TextField(
               controller: controller,
               onChanged: onChanged,
-              style: AppTextStyles.inputText,
-              cursorColor: AppColors.primary,
+              style: AppTextStyles.inputText.copyWith(
+                color: palette.textPrimary,
+              ),
+              cursorColor: palette.primary,
               decoration: InputDecoration(
                 hintText: hintText,
-                hintStyle: AppTextStyles.inputHint,
+                hintStyle: AppTextStyles.inputHint.copyWith(
+                  color: palette.textMuted,
+                ),
                 border: InputBorder.none,
                 isDense: true,
                 contentPadding: EdgeInsets.zero,
@@ -60,7 +62,7 @@ class AppSearchBar extends StatelessWidget {
               tooltip: trailingTooltip,
               padding: EdgeInsets.zero,
               constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
-              icon: Icon(trailingIcon, size: 21, color: AppColors.textMuted),
+              icon: Icon(trailingIcon, size: 21, color: palette.textMuted),
             ),
         ],
       ),

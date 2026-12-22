@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../../core/theme/convo_palette.dart';
 
 class PrivacySwitchTile extends StatelessWidget {
   const PrivacySwitchTile({
@@ -20,6 +20,7 @@ class PrivacySwitchTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     final isEnabled = onChanged != null;
 
     return InkWell(
@@ -35,9 +36,19 @@ class PrivacySwitchTile extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title, style: AppTextStyles.settingsTitle),
+                  Text(
+                    title,
+                    style: AppTextStyles.settingsTitle.copyWith(
+                      color: palette.textPrimary,
+                    ),
+                  ),
                   const SizedBox(height: 3),
-                  Text(subtitle, style: AppTextStyles.settingsSubtitle),
+                  Text(
+                    subtitle,
+                    style: AppTextStyles.settingsSubtitle.copyWith(
+                      color: palette.sectionLabel,
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -46,15 +57,15 @@ class PrivacySwitchTile extends StatelessWidget {
               value: value,
               onChanged: onChanged,
               materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              activeThumbColor: AppColors.textPrimary,
-              activeTrackColor: AppColors.primary,
-              inactiveThumbColor: AppColors.sectionLabel,
-              inactiveTrackColor: AppColors.toggleTrackBg,
+              activeThumbColor: Colors.white,
+              activeTrackColor: palette.primary,
+              inactiveThumbColor: palette.sectionLabel,
+              inactiveTrackColor: palette.toggleTrackBg,
               trackOutlineColor: WidgetStateProperty.resolveWith((states) {
                 if (states.contains(WidgetState.selected)) {
                   return Colors.transparent;
                 }
-                return AppColors.cardBorder;
+                return palette.cardBorder;
               }),
             ),
           ],

@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../../core/theme/convo_palette.dart';
 
 class PasswordInputField extends StatefulWidget {
   const PasswordInputField({
@@ -33,6 +33,7 @@ class _PasswordInputFieldState extends State<PasswordInputField> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     final borderRadius = BorderRadius.circular(AppSpacing.inputRadius);
 
     return Column(
@@ -42,7 +43,9 @@ class _PasswordInputFieldState extends State<PasswordInputField> {
           padding: const EdgeInsets.only(left: 2, bottom: AppSpacing.sm),
           child: Text(
             widget.label.toUpperCase(),
-            style: AppTextStyles.sectionHeader,
+            style: AppTextStyles.sectionHeader.copyWith(
+              color: palette.sectionLabel,
+            ),
           ),
         ),
         TextField(
@@ -53,18 +56,20 @@ class _PasswordInputFieldState extends State<PasswordInputField> {
           enableSuggestions: false,
           textInputAction: widget.textInputAction,
           onChanged: widget.onChanged,
-          style: AppTextStyles.inputText,
-          cursorColor: AppColors.primary,
+          style: AppTextStyles.inputText.copyWith(color: palette.textPrimary),
+          cursorColor: palette.primary,
           decoration: InputDecoration(
             hintText: widget.hintText,
-            hintStyle: AppTextStyles.inputHint,
+            hintStyle: AppTextStyles.inputHint.copyWith(
+              color: palette.textMuted,
+            ),
             errorText: widget.errorText,
             errorStyle: AppTextStyles.settingsSubtitle.copyWith(
-              color: AppColors.dangerText,
+              color: palette.dangerText,
               fontSize: 12,
             ),
             filled: true,
-            fillColor: AppColors.inputFill,
+            fillColor: palette.inputFill,
             contentPadding: const EdgeInsets.symmetric(
               horizontal: AppSpacing.md,
               vertical: 14,
@@ -77,38 +82,32 @@ class _PasswordInputFieldState extends State<PasswordInputField> {
                     ? Icons.visibility_outlined
                     : Icons.visibility_off_outlined,
                 size: 20,
-                color: AppColors.textMuted,
+                color: palette.textMuted,
               ),
             ),
             border: OutlineInputBorder(
               borderRadius: borderRadius,
-              borderSide: const BorderSide(color: AppColors.inputBorder),
+              borderSide: BorderSide(color: palette.inputBorder),
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: borderRadius,
-              borderSide: const BorderSide(color: AppColors.inputBorder),
+              borderSide: BorderSide(color: palette.inputBorder),
             ),
             disabledBorder: OutlineInputBorder(
               borderRadius: borderRadius,
-              borderSide: const BorderSide(color: AppColors.cardDivider),
+              borderSide: BorderSide(color: palette.cardDivider),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: borderRadius,
-              borderSide: const BorderSide(
-                color: AppColors.primary,
-                width: 1.4,
-              ),
+              borderSide: BorderSide(color: palette.primary, width: 1.4),
             ),
             errorBorder: OutlineInputBorder(
               borderRadius: borderRadius,
-              borderSide: const BorderSide(color: AppColors.dangerText),
+              borderSide: BorderSide(color: palette.dangerText),
             ),
             focusedErrorBorder: OutlineInputBorder(
               borderRadius: borderRadius,
-              borderSide: const BorderSide(
-                color: AppColors.dangerText,
-                width: 1.4,
-              ),
+              borderSide: BorderSide(color: palette.dangerText, width: 1.4),
             ),
           ),
         ),

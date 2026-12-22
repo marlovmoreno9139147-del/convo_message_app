@@ -7,9 +7,13 @@ import 'core/theme/app_theme.dart';
 import 'firebase_options.dart';
 import 'features/auth/screens/auth_gate.dart';
 
+import 'core/theme/convo_palette.dart';
+import 'core/theme/theme_controller.dart';
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  await ThemeController.instance.load();
   SystemChrome.setSystemUIOverlayStyle(
     const SystemUiOverlayStyle(
       statusBarColor: Colors.transparent,
@@ -29,11 +33,40 @@ class ConvoApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Convo',
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.dark,
-      home: home ?? const AuthGate(),
+    return ListenableBuilder(
+      listenable: ThemeController.instance,
+      builder: (context, _) {
+        return MaterialApp(
+          title: 'Convo',
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.light,
+          darkTheme: AppTheme.dark,
+          themeMode: ThemeController.instance.mode,
+          themeAnimationDuration: const Duration(milliseconds: 220),
+          builder: (context, child) {
+            final isDark = Theme.of(context).brightness == Brightness.dark;
+            final navBg = isDark
+                ? ConvoPalette.dark.background
+                : ConvoPalette.light.background;
+
+            return AnnotatedRegion<SystemUiOverlayStyle>(
+              value:
+                  (isDark
+                          ? SystemUiOverlayStyle.light
+                          : SystemUiOverlayStyle.dark)
+                      .copyWith(
+                        statusBarColor: Colors.transparent,
+                        systemNavigationBarColor: navBg,
+                        systemNavigationBarIconBrightness: isDark
+                            ? Brightness.light
+                            : Brightness.dark,
+                      ),
+              child: child ?? const SizedBox.shrink(),
+            );
+          },
+          home: home ?? const AuthGate(),
+        );
+      },
     );
   }
 }

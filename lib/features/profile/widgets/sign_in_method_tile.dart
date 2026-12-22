@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../../core/theme/convo_palette.dart';
 
 class SignInMethodTile extends StatelessWidget {
   const SignInMethodTile({
@@ -30,6 +30,8 @@ class SignInMethodTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
+
     return Padding(
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.md,
@@ -41,9 +43,9 @@ class SignInMethodTile extends StatelessWidget {
             width: 36,
             height: 36,
             decoration: BoxDecoration(
-              color: AppColors.inputFill,
+              color: palette.inputFill,
               borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: AppColors.cardDivider),
+              border: Border.all(color: palette.cardDivider),
             ),
             child: Center(child: icon),
           ),
@@ -52,39 +54,46 @@ class SignInMethodTile extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: AppTextStyles.settingsTitle),
+                Text(
+                  title,
+                  style: AppTextStyles.settingsTitle.copyWith(
+                    color: palette.textPrimary,
+                  ),
+                ),
                 const SizedBox(height: 2),
                 Text(
                   subtitle,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: AppTextStyles.settingsSubtitle,
+                  style: AppTextStyles.settingsSubtitle.copyWith(
+                    color: palette.sectionLabel,
+                  ),
                 ),
               ],
             ),
           ),
           const SizedBox(width: AppSpacing.sm),
           if (isBusy)
-            const SizedBox(
+            SizedBox(
               width: 18,
               height: 18,
               child: CircularProgressIndicator(
                 strokeWidth: 2,
-                color: AppColors.primary,
+                color: palette.primary,
               ),
             )
           else if (isConnected && canUnlink && onUnlink != null)
             TextButton(
               onPressed: onUnlink,
               style: TextButton.styleFrom(
-                foregroundColor: AppColors.dangerText,
+                foregroundColor: palette.dangerText,
                 padding: const EdgeInsets.symmetric(horizontal: 10),
                 minimumSize: const Size(0, 32),
               ),
               child: Text(
                 'Unlink',
                 style: AppTextStyles.toggleLabel.copyWith(
-                  color: AppColors.dangerText,
+                  color: palette.dangerText,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -93,17 +102,17 @@ class SignInMethodTile extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(
-                color: AppColors.success.withValues(alpha: 0.14),
+                color: palette.success.withValues(alpha: 0.14),
                 borderRadius: BorderRadius.circular(100),
                 border: Border.all(
-                  color: AppColors.success.withValues(alpha: 0.4),
+                  color: palette.success.withValues(alpha: 0.4),
                 ),
               ),
               child: Text(
                 'Connected',
                 style: AppTextStyles.toggleLabel.copyWith(
                   fontSize: 11.5,
-                  color: AppColors.success,
+                  color: palette.success,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -112,14 +121,14 @@ class SignInMethodTile extends StatelessWidget {
             TextButton(
               onPressed: onConnect,
               style: TextButton.styleFrom(
-                foregroundColor: AppColors.link,
+                foregroundColor: palette.link,
                 padding: const EdgeInsets.symmetric(horizontal: 10),
                 minimumSize: const Size(0, 32),
               ),
               child: Text(
                 connectLabel,
                 style: AppTextStyles.toggleLabel.copyWith(
-                  color: AppColors.link,
+                  color: palette.link,
                   fontWeight: FontWeight.w600,
                 ),
               ),

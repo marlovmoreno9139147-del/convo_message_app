@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../../core/theme/convo_palette.dart';
 import '../../../shared/widgets/atoms/app_avatar.dart';
 import '../models/online_user.dart';
 
@@ -22,6 +22,8 @@ class StoriesStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
+
     return SizedBox(
       height: 96,
       child: ListView.separated(
@@ -45,16 +47,16 @@ class StoriesStrip extends StatelessWidget {
                       height: 22,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: AppColors.avatarPlaceholder,
+                        color: palette.badgeBg,
                         border: Border.all(
-                          color: AppColors.background,
+                          color: palette.background,
                           width: 2,
                         ),
                       ),
-                      child: const Icon(
+                      child: Icon(
                         Icons.add_rounded,
                         size: 14,
-                        color: AppColors.background,
+                        color: palette.badgeIcon,
                       ),
                     ),
                   ),
@@ -63,7 +65,9 @@ class StoriesStrip extends StatelessWidget {
                     'Create Story',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: AppTextStyles.storyLabel,
+                    style: AppTextStyles.storyLabel.copyWith(
+                      color: palette.textPrimary,
+                    ),
                   ),
                 ],
               ),
@@ -85,8 +89,8 @@ class StoriesStrip extends StatelessWidget {
                     height: 17,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: AppColors.online,
-                      border: Border.all(color: AppColors.background, width: 2),
+                      color: palette.online,
+                      border: Border.all(color: palette.background, width: 2),
                     ),
                   ),
                 ),
@@ -95,7 +99,9 @@ class StoriesStrip extends StatelessWidget {
                   user.displayName,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: AppTextStyles.storyLabel,
+                  style: AppTextStyles.storyLabel.copyWith(
+                    color: palette.textPrimary,
+                  ),
                 ),
               ],
             ),

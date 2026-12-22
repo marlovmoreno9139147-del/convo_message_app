@@ -1,9 +1,9 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
-import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../../core/theme/convo_palette.dart';
 import '../../../shared/widgets/atoms/app_search_bar.dart';
 import '../../auth/services/auth_service.dart';
 import '../../profile/models/user_profile.dart';
@@ -101,10 +101,11 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     final chats = _filteredChats;
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: palette.background,
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -173,20 +174,26 @@ class _HomeScreenState extends State<HomeScreen> {
                                     child: Column(
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
-                                        const Icon(
+                                        Icon(
                                           Icons.chat_bubble_outline_rounded,
                                           size: 40,
-                                          color: AppColors.textMuted,
+                                          color: palette.textMuted,
                                         ),
                                         const SizedBox(height: AppSpacing.s12),
                                         Text(
                                           _emptyTitle,
-                                          style: AppTextStyles.emptyTitle,
+                                          style: AppTextStyles.emptyTitle
+                                              .copyWith(
+                                                color: palette.textPrimary,
+                                              ),
                                         ),
                                         const SizedBox(height: AppSpacing.xs),
                                         Text(
                                           'Tap + to start a conversation',
-                                          style: AppTextStyles.emptySubtitle,
+                                          style: AppTextStyles.emptySubtitle
+                                              .copyWith(
+                                                color: palette.textMuted,
+                                              ),
                                         ),
                                       ],
                                     ),

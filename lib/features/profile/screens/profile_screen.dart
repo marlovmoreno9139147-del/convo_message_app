@@ -1,12 +1,12 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
-import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
+import '../../../core/theme/convo_palette.dart';
+import '../../../core/theme/theme_controller.dart';
 import '../../../shared/utils/app_snackbar.dart';
 import '../../../shared/widgets/atoms/app_outlined_danger_button.dart';
 import '../../../shared/widgets/atoms/app_segmented_toggle.dart';
-import 'password_security_screen.dart';
 import '../../../shared/widgets/atoms/app_top_bar.dart';
 import '../../auth/screens/login_screen.dart';
 import '../../auth/services/auth_service.dart';
@@ -17,6 +17,7 @@ import '../widgets/profile_header.dart';
 import '../widgets/profile_section_card.dart';
 import '../widgets/profile_settings_tile.dart';
 import 'edit_profile_screen.dart';
+import 'password_security_screen.dart';
 import 'privacy_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -34,8 +35,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
   User? _currentUser;
   Stream<UserProfile?>? _profileStream;
 
-  // 0 = Light, 1 = Dark (defaults to Dark to match Convo's theme).
-  int _selectedThemeIndex = 1;
   bool _isLoggingOut = false;
 
   @override
@@ -125,10 +124,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   void _handleThemeChanged(int index) {
-    if (index == _selectedThemeIndex) return;
-    setState(() => _selectedThemeIndex = index);
-    // TODO: Wire to app-wide ThemeMode controller once Light tokens exist.
-    debugPrint('Appearance selected: ${index == 0 ? 'Light' : 'Dark'}');
+    final next = index == 0 ? ThemeMode.light : ThemeMode.dark;
+    debugPrint('Theme tapped -> $next');
+    ThemeController.instance.setThemeMode(next);
   }
 
   void _handleHelpAndSupport() {
@@ -160,8 +158,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
+
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: palette.background,
       body: Column(
         children: [
           AppTopBar(
@@ -169,10 +169,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
             trailing: IconButton(
               onPressed: _handleQrCodeTap,
               tooltip: 'My QR code',
-              icon: const Icon(
+              icon: Icon(
                 Icons.qr_code_rounded,
                 size: 24,
-                color: AppColors.textPrimary,
+                color: palette.textPrimary,
               ),
             ),
           ),
@@ -196,6 +196,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           stream: _profileStream,
                           builder: (context, snapshot) {
                             final profile = snapshot.data;
+                            if (profile != null) {
+                              _latestProfile = profile;
+                            }
                             final displayName =
                                 profile?.displayName ??
                                 _resolveDisplayName(_currentUser);
@@ -248,10 +251,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             ProfileSettingsTile(
                               title: 'Appearance',
                               subtitle: 'Choose your theme',
-                              trailing: AppSegmentedToggle(
-                                options: const ['Light', 'Dark'],
-                                selectedIndex: _selectedThemeIndex,
-                                onChanged: _handleThemeChanged,
+                              trailing: ListenableBuilder(
+                                listenable: ThemeController.instance,
+                                builder: (_, _) => AppSegmentedToggle(
+                                  options: const ['Light', 'Dark'],
+                                  selectedIndex: ThemeController.instance.isDark
+                                      ? 1
+                                      : 0,
+                                  onChanged: _handleThemeChanged,
+                                ),
                               ),
                             ),
                             ProfileSettingsTile(

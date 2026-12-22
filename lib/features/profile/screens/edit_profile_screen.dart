@@ -5,9 +5,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
-import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../../core/theme/convo_palette.dart';
 import '../../../shared/utils/app_snackbar.dart';
 import '../../../shared/widgets/atoms/app_primary_button.dart';
 import '../../../shared/widgets/atoms/app_top_bar.dart';
@@ -461,6 +461,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
+
     return PopScope(
       canPop: !_hasChanges && !_isSaving,
       onPopInvokedWithResult: (didPop, _) async {
@@ -468,7 +470,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         await _confirmDiscardAndPop();
       },
       child: Scaffold(
-        backgroundColor: AppColors.background,
+        backgroundColor: palette.background,
         body: Column(
           children: [
             AppTopBar(title: 'Edit profile', onBack: _handleBackTap),
@@ -476,9 +478,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               child: SafeArea(
                 top: false,
                 child: _isBootstrapping
-                    ? const Center(
+                    ? Center(
                         child: CircularProgressIndicator(
-                          color: AppColors.primary,
+                          color: palette.primary,
                         ),
                       )
                     : Center(
@@ -566,7 +568,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                                     ),
                                     child: Text(
                                       'EMAIL',
-                                      style: AppTextStyles.sectionHeader,
+                                      style: AppTextStyles.sectionHeader
+                                          .copyWith(
+                                            color: palette.sectionLabel,
+                                          ),
                                     ),
                                   ),
                                   Container(
@@ -575,12 +580,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                                       vertical: 14,
                                     ),
                                     decoration: BoxDecoration(
-                                      color: AppColors.cardBg,
+                                      color: palette.cardBg,
                                       borderRadius: BorderRadius.circular(
                                         AppSpacing.inputRadius,
                                       ),
                                       border: Border.all(
-                                        color: AppColors.cardDivider,
+                                        color: palette.cardDivider,
                                       ),
                                     ),
                                     child: Row(
@@ -591,14 +596,17 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                                             overflow: TextOverflow.ellipsis,
                                             style: AppTextStyles
                                                 .settingsSubtitle
-                                                .copyWith(fontSize: 14),
+                                                .copyWith(
+                                                  color: palette.sectionLabel,
+                                                  fontSize: 14,
+                                                ),
                                           ),
                                         ),
                                         const SizedBox(width: AppSpacing.sm),
-                                        const Icon(
+                                        Icon(
                                           Icons.lock_outline_rounded,
                                           size: 16,
-                                          color: AppColors.textMuted,
+                                          color: palette.textMuted,
                                         ),
                                       ],
                                     ),

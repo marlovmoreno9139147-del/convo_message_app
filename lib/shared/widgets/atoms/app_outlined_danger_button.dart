@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../../core/theme/convo_palette.dart';
 
 class AppOutlinedDangerButton extends StatelessWidget {
   const AppOutlinedDangerButton({
@@ -18,6 +18,8 @@ class AppOutlinedDangerButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
+
     return SizedBox(
       width: double.infinity,
       height: AppSpacing.dangerButtonHeight,
@@ -25,27 +27,32 @@ class AppOutlinedDangerButton extends StatelessWidget {
         onPressed: isLoading ? null : onPressed,
         style:
             OutlinedButton.styleFrom(
-              foregroundColor: AppColors.dangerText,
+              foregroundColor: palette.dangerText,
               backgroundColor: Colors.transparent,
-              side: const BorderSide(color: AppColors.dangerBorder, width: 1),
+              side: BorderSide(color: palette.dangerBorder, width: 1),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(
                   AppSpacing.dangerButtonRadius,
                 ),
               ),
             ).copyWith(
-              overlayColor: WidgetStateProperty.all(AppColors.dangerPressedBg),
+              overlayColor: WidgetStateProperty.all(palette.dangerPressedBg),
             ),
         child: isLoading
-            ? const SizedBox(
+            ? SizedBox(
                 width: 20,
                 height: 20,
                 child: CircularProgressIndicator(
                   strokeWidth: 2,
-                  color: AppColors.dangerText,
+                  color: palette.dangerText,
                 ),
               )
-            : Text(label, style: AppTextStyles.dangerButtonLabel),
+            : Text(
+                label,
+                style: AppTextStyles.dangerButtonLabel.copyWith(
+                  color: palette.dangerText,
+                ),
+              ),
       ),
     );
   }

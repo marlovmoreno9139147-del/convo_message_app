@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../../core/theme/convo_palette.dart';
 
 class ProfileSectionCard extends StatelessWidget {
   const ProfileSectionCard({
@@ -16,6 +16,7 @@ class ProfileSectionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     final BorderRadius radius = BorderRadius.circular(AppSpacing.cardRadius);
 
     return Column(
@@ -23,13 +24,18 @@ class ProfileSectionCard extends StatelessWidget {
       children: [
         Padding(
           padding: const EdgeInsets.only(left: 2, bottom: AppSpacing.sm),
-          child: Text(title.toUpperCase(), style: AppTextStyles.sectionHeader),
+          child: Text(
+            title.toUpperCase(),
+            style: AppTextStyles.sectionHeader.copyWith(
+              color: palette.sectionLabel,
+            ),
+          ),
         ),
         Container(
           decoration: BoxDecoration(
-            color: AppColors.cardBg,
+            color: palette.cardBg,
             borderRadius: radius,
-            border: Border.all(color: AppColors.cardBorder, width: 1),
+            border: Border.all(color: palette.cardBorder, width: 1),
           ),
           child: ClipRRect(
             borderRadius: radius,
@@ -40,10 +46,10 @@ class ProfileSectionCard extends StatelessWidget {
                   for (int i = 0; i < children.length; i++) ...[
                     children[i],
                     if (i < children.length - 1)
-                      const Divider(
+                      Divider(
                         height: 1,
                         thickness: 1,
-                        color: AppColors.cardDivider,
+                        color: palette.cardDivider,
                       ),
                   ],
                 ],

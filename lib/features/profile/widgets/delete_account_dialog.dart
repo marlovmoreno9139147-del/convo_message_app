@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../../core/theme/convo_palette.dart';
 
 class DeleteAccountConfirmation {
   const DeleteAccountConfirmation({this.currentPassword});
@@ -58,62 +58,72 @@ class _DeleteAccountDialogBodyState extends State<_DeleteAccountDialogBody> {
     return typedDelete && passwordReady;
   }
 
-  InputDecoration _fieldDecoration(String hint) {
+  InputDecoration _fieldDecoration(String hint, ConvoPalette palette) {
     final radius = BorderRadius.circular(10);
     return InputDecoration(
       hintText: hint,
-      hintStyle: AppTextStyles.inputHint,
+      hintStyle: AppTextStyles.inputHint.copyWith(color: palette.textMuted),
       filled: true,
-      fillColor: AppColors.inputFill,
+      fillColor: palette.inputFill,
       isDense: true,
       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
       border: OutlineInputBorder(
         borderRadius: radius,
-        borderSide: const BorderSide(color: AppColors.inputBorder),
+        borderSide: BorderSide(color: palette.inputBorder),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: radius,
-        borderSide: const BorderSide(color: AppColors.inputBorder),
+        borderSide: BorderSide(color: palette.inputBorder),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: radius,
-        borderSide: const BorderSide(color: AppColors.dangerText),
+        borderSide: BorderSide(color: palette.dangerText),
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
+
     return AlertDialog(
-      backgroundColor: AppColors.cardBg,
+      backgroundColor: palette.cardBg,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
-        side: const BorderSide(color: AppColors.cardBorder),
+        side: BorderSide(color: palette.cardBorder),
       ),
-      title: Text('Delete account?', style: AppTextStyles.settingsTitle),
+      title: Text(
+        'Delete account?',
+        style: AppTextStyles.settingsTitle.copyWith(color: palette.textPrimary),
+      ),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             'This permanently deletes your profile, releases your username, and removes your Convo account. This cannot be undone.',
-            style: AppTextStyles.settingsSubtitle,
+            style: AppTextStyles.settingsSubtitle.copyWith(
+              color: palette.sectionLabel,
+            ),
           ),
           const SizedBox(height: AppSpacing.md),
           if (widget.requiresPassword) ...[
             TextField(
               controller: _passwordController,
               obscureText: true,
-              style: AppTextStyles.inputText,
+              style: AppTextStyles.inputText.copyWith(
+                color: palette.textPrimary,
+              ),
+              cursorColor: palette.primary,
               onChanged: (_) => setState(() {}),
-              decoration: _fieldDecoration('Enter current password'),
+              decoration: _fieldDecoration('Enter current password', palette),
             ),
             const SizedBox(height: AppSpacing.s12),
           ] else ...[
             Text(
               'You will be asked to re-confirm with ${widget.reauthProviderLabel}.',
               style: AppTextStyles.settingsSubtitle.copyWith(
-                color: AppColors.textSecondary,
+                color: palette.textSecondary,
               ),
             ),
             const SizedBox(height: AppSpacing.s12),
@@ -121,9 +131,10 @@ class _DeleteAccountDialogBodyState extends State<_DeleteAccountDialogBody> {
           TextField(
             controller: _confirmController,
             textCapitalization: TextCapitalization.characters,
-            style: AppTextStyles.inputText,
+            style: AppTextStyles.inputText.copyWith(color: palette.textPrimary),
+            cursorColor: palette.primary,
             onChanged: (_) => setState(() {}),
-            decoration: _fieldDecoration('Type DELETE to confirm'),
+            decoration: _fieldDecoration('Type DELETE to confirm', palette),
           ),
         ],
       ),
@@ -133,7 +144,7 @@ class _DeleteAccountDialogBodyState extends State<_DeleteAccountDialogBody> {
           child: Text(
             'Cancel',
             style: AppTextStyles.toggleLabel.copyWith(
-              color: AppColors.textSecondary,
+              color: palette.textSecondary,
             ),
           ),
         ),
@@ -150,7 +161,7 @@ class _DeleteAccountDialogBodyState extends State<_DeleteAccountDialogBody> {
           child: Text(
             'Delete',
             style: AppTextStyles.dangerButtonLabel.copyWith(
-              color: _canConfirm ? AppColors.dangerText : AppColors.textMuted,
+              color: _canConfirm ? palette.dangerText : palette.textMuted,
             ),
           ),
         ),

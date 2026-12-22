@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../../core/theme/convo_palette.dart';
 import '../../../shared/widgets/atoms/app_top_bar.dart';
 import '../models/privacy_settings.dart';
 
@@ -22,10 +22,11 @@ class PrivacyChoiceScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     final radius = BorderRadius.circular(AppSpacing.cardRadius);
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: palette.background,
       body: Column(
         children: [
           AppTopBar(title: title),
@@ -48,15 +49,16 @@ class PrivacyChoiceScreen extends StatelessWidget {
                         Text(
                           description,
                           style: AppTextStyles.settingsSubtitle.copyWith(
+                            color: palette.sectionLabel,
                             fontSize: 13.5,
                           ),
                         ),
                         const SizedBox(height: AppSpacing.lg),
                         Container(
                           decoration: BoxDecoration(
-                            color: AppColors.cardBg,
+                            color: palette.cardBg,
                             borderRadius: radius,
-                            border: Border.all(color: AppColors.cardBorder),
+                            border: Border.all(color: palette.cardBorder),
                           ),
                           child: ClipRRect(
                             borderRadius: radius,
@@ -72,10 +74,10 @@ class PrivacyChoiceScreen extends StatelessWidget {
                                           Navigator.of(context).pop(options[i]),
                                     ),
                                     if (i < options.length - 1)
-                                      const Divider(
+                                      Divider(
                                         height: 1,
                                         thickness: 1,
-                                        color: AppColors.cardDivider,
+                                        color: palette.cardDivider,
                                       ),
                                   ],
                                 ],
@@ -109,6 +111,8 @@ class _AudienceOptionRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
+
     return InkWell(
       onTap: onTap,
       child: Padding(
@@ -122,11 +126,18 @@ class _AudienceOptionRow extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(option.label, style: AppTextStyles.settingsTitle),
+                  Text(
+                    option.label,
+                    style: AppTextStyles.settingsTitle.copyWith(
+                      color: palette.textPrimary,
+                    ),
+                  ),
                   const SizedBox(height: 3),
                   Text(
                     option.description,
-                    style: AppTextStyles.settingsSubtitle,
+                    style: AppTextStyles.settingsSubtitle.copyWith(
+                      color: palette.sectionLabel,
+                    ),
                   ),
                 ],
               ),
@@ -137,7 +148,7 @@ class _AudienceOptionRow extends StatelessWidget {
                   ? Icons.check_circle_rounded
                   : Icons.radio_button_unchecked_rounded,
               size: 22,
-              color: isSelected ? AppColors.primary : AppColors.chevron,
+              color: isSelected ? palette.primary : palette.chevron,
             ),
           ],
         ),

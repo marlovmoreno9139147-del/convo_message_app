@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../../core/theme/convo_palette.dart';
 import '../../../shared/utils/app_snackbar.dart';
 import '../../../shared/widgets/atoms/app_avatar.dart';
 import '../../../shared/widgets/atoms/app_top_bar.dart';
@@ -29,8 +29,7 @@ class _BlockedUsersScreenState extends State<BlockedUsersScreen> {
     super.initState();
     final uid = _authService.currentUser?.uid;
     if (uid != null) {
-      _blockedStream =
-          (_profileService as dynamic).streamBlockedUsers(uid);
+      _blockedStream = (_profileService as dynamic).streamBlockedUsers(uid);
     }
   }
 
@@ -39,42 +38,50 @@ class _BlockedUsersScreenState extends State<BlockedUsersScreen> {
 
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: AppColors.cardBg,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
-          side: const BorderSide(color: AppColors.cardBorder),
-        ),
-        title: Text(
-          'Unblock ${user.displayName}?',
-          style: AppTextStyles.settingsTitle,
-        ),
-        content: Text(
-          'They will be able to find you, view allowed stories, and send you messages again.',
-          style: AppTextStyles.settingsSubtitle,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: Text(
-              'Cancel',
-              style: AppTextStyles.toggleLabel.copyWith(
-                color: AppColors.textSecondary,
-              ),
+      builder: (dialogContext) {
+        final palette = dialogContext.palette;
+
+        return AlertDialog(
+          backgroundColor: palette.cardBg,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
+            side: BorderSide(color: palette.cardBorder),
+          ),
+          title: Text(
+            'Unblock ${user.displayName}?',
+            style: AppTextStyles.settingsTitle.copyWith(
+              color: palette.textPrimary,
             ),
           ),
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: Text(
-              'Unblock',
-              style: AppTextStyles.toggleLabel.copyWith(
-                color: AppColors.link,
-                fontWeight: FontWeight.w600,
-              ),
+          content: Text(
+            'They will be able to find you, view allowed stories, and send you messages again.',
+            style: AppTextStyles.settingsSubtitle.copyWith(
+              color: palette.sectionLabel,
             ),
           ),
-        ],
-      ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: Text(
+                'Cancel',
+                style: AppTextStyles.toggleLabel.copyWith(
+                  color: palette.textSecondary,
+                ),
+              ),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: Text(
+                'Unblock',
+                style: AppTextStyles.toggleLabel.copyWith(
+                  color: palette.link,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        );
+      },
     );
     if (confirmed != true || !mounted) return;
 
@@ -96,8 +103,10 @@ class _BlockedUsersScreenState extends State<BlockedUsersScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
+
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: palette.background,
       body: Column(
         children: [
           const AppTopBar(title: 'Blocked users'),
@@ -112,9 +121,9 @@ class _BlockedUsersScreenState extends State<BlockedUsersScreen> {
                     builder: (context, snapshot) {
                       if (snapshot.connectionState == ConnectionState.waiting &&
                           !snapshot.hasData) {
-                        return const Center(
+                        return Center(
                           child: CircularProgressIndicator(
-                            color: AppColors.primary,
+                            color: palette.primary,
                           ),
                         );
                       }
@@ -126,7 +135,9 @@ class _BlockedUsersScreenState extends State<BlockedUsersScreen> {
                             child: Text(
                               'Could not load blocked users right now.',
                               textAlign: TextAlign.center,
-                              style: AppTextStyles.emptySubtitle,
+                              style: AppTextStyles.emptySubtitle.copyWith(
+                                color: palette.textMuted,
+                              ),
                             ),
                           ),
                         );
@@ -140,21 +151,25 @@ class _BlockedUsersScreenState extends State<BlockedUsersScreen> {
                             child: Column(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                const Icon(
+                                Icon(
                                   Icons.block_rounded,
                                   size: 40,
-                                  color: AppColors.textMuted,
+                                  color: palette.textMuted,
                                 ),
                                 const SizedBox(height: AppSpacing.s12),
                                 Text(
                                   'No blocked users',
-                                  style: AppTextStyles.emptyTitle,
+                                  style: AppTextStyles.emptyTitle.copyWith(
+                                    color: palette.textPrimary,
+                                  ),
                                 ),
                                 const SizedBox(height: AppSpacing.xs),
                                 Text(
                                   'People you block will appear here.',
                                   textAlign: TextAlign.center,
-                                  style: AppTextStyles.emptySubtitle,
+                                  style: AppTextStyles.emptySubtitle.copyWith(
+                                    color: palette.textMuted,
+                                  ),
                                 ),
                               ],
                             ),
@@ -168,10 +183,8 @@ class _BlockedUsersScreenState extends State<BlockedUsersScreen> {
                           vertical: AppSpacing.md,
                         ),
                         itemCount: blockedUsers.length,
-                        separatorBuilder: (_, _) => const Divider(
-                          height: 1,
-                          color: AppColors.cardDivider,
-                        ),
+                        separatorBuilder: (_, _) =>
+                            Divider(height: 1, color: palette.cardDivider),
                         itemBuilder: (context, index) {
                           final blocked = blockedUsers[index];
                           final isBusy = _unblockingUid == blocked.uid;
@@ -196,7 +209,10 @@ class _BlockedUsersScreenState extends State<BlockedUsersScreen> {
                                         blocked.displayName,
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
-                                        style: AppTextStyles.settingsTitle,
+                                        style: AppTextStyles.settingsTitle
+                                            .copyWith(
+                                              color: palette.textPrimary,
+                                            ),
                                       ),
                                       if (blocked.handle.isNotEmpty) ...[
                                         const SizedBox(height: 2),
@@ -204,7 +220,10 @@ class _BlockedUsersScreenState extends State<BlockedUsersScreen> {
                                           blocked.handle,
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
-                                          style: AppTextStyles.settingsSubtitle,
+                                          style: AppTextStyles.settingsSubtitle
+                                              .copyWith(
+                                                color: palette.sectionLabel,
+                                              ),
                                         ),
                                       ],
                                     ],
@@ -212,12 +231,12 @@ class _BlockedUsersScreenState extends State<BlockedUsersScreen> {
                                 ),
                                 const SizedBox(width: AppSpacing.sm),
                                 if (isBusy)
-                                  const SizedBox(
+                                  SizedBox(
                                     width: 18,
                                     height: 18,
                                     child: CircularProgressIndicator(
                                       strokeWidth: 2,
-                                      color: AppColors.primary,
+                                      color: palette.primary,
                                     ),
                                   )
                                 else
@@ -226,7 +245,7 @@ class _BlockedUsersScreenState extends State<BlockedUsersScreen> {
                                     child: Text(
                                       'Unblock',
                                       style: AppTextStyles.toggleLabel.copyWith(
-                                        color: AppColors.link,
+                                        color: palette.link,
                                         fontWeight: FontWeight.w600,
                                       ),
                                     ),

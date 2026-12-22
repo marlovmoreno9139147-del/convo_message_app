@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../../core/theme/convo_palette.dart';
 
 class AppTopBar extends StatelessWidget {
   const AppTopBar({super.key, required this.title, this.onBack, this.trailing});
@@ -13,8 +13,20 @@ class AppTopBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
+
     return Container(
-      color: AppColors.topBarBg,
+      decoration: BoxDecoration(
+        color: palette.topBarBg,
+        border: Border(
+          bottom: BorderSide(
+            color: context.isDarkMode
+                ? Colors.transparent
+                : palette.cardDivider,
+            width: 1,
+          ),
+        ),
+      ),
       child: SafeArea(
         bottom: false,
         child: Center(
@@ -30,10 +42,10 @@ class AppTopBar extends StatelessWidget {
                       onPressed:
                           onBack ?? () => Navigator.of(context).maybePop(),
                       tooltip: 'Back',
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.chevron_left_rounded,
                         size: 32,
-                        color: AppColors.chevron,
+                        color: palette.chevron,
                       ),
                     ),
                     const SizedBox(width: AppSpacing.xs),
@@ -42,7 +54,9 @@ class AppTopBar extends StatelessWidget {
                         title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: AppTextStyles.topBarTitle,
+                        style: AppTextStyles.topBarTitle.copyWith(
+                          color: palette.textPrimary,
+                        ),
                       ),
                     ),
                     ?trailing,

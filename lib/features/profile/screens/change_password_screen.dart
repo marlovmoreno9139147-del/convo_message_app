@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../../core/theme/convo_palette.dart';
 import '../../../shared/utils/app_snackbar.dart';
 import '../../../shared/widgets/atoms/app_primary_button.dart';
 import '../../../shared/widgets/atoms/app_top_bar.dart';
@@ -120,13 +120,14 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     final email = _authService.currentUser?.email ?? '';
     final title = widget.isCreatingPassword
         ? 'Set password'
         : 'Change password';
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: palette.background,
       body: Column(
         children: [
           AppTopBar(title: title),
@@ -149,19 +150,19 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                         Container(
                           padding: const EdgeInsets.all(AppSpacing.md),
                           decoration: BoxDecoration(
-                            color: AppColors.cardBg,
+                            color: palette.cardBg,
                             borderRadius: BorderRadius.circular(
                               AppSpacing.cardRadius,
                             ),
-                            border: Border.all(color: AppColors.cardBorder),
+                            border: Border.all(color: palette.cardBorder),
                           ),
                           child: Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Icon(
+                              Icon(
                                 Icons.shield_outlined,
                                 size: 20,
-                                color: AppColors.link,
+                                color: palette.link,
                               ),
                               const SizedBox(width: AppSpacing.s12),
                               Expanded(
@@ -170,7 +171,10 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                                       ? 'Add a password so you can also sign in with $email.'
                                       : 'Choose a strong password you do not use elsewhere.',
                                   style: AppTextStyles.settingsSubtitle
-                                      .copyWith(fontSize: 13),
+                                      .copyWith(
+                                        color: palette.sectionLabel,
+                                        fontSize: 13,
+                                      ),
                                 ),
                               ),
                             ],

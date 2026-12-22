@@ -2,9 +2,9 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
-import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../../core/theme/convo_palette.dart';
 import '../../../shared/widgets/atoms/app_avatar.dart';
 
 class EditProfileAvatarSection extends StatelessWidget {
@@ -27,6 +27,8 @@ class EditProfileAvatarSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
+
     return Column(
       children: [
         AppAvatar(
@@ -41,13 +43,13 @@ class EditProfileAvatarSection extends StatelessWidget {
             height: 34,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: AppColors.badgeBg,
-              border: Border.all(color: AppColors.background, width: 3),
+              color: palette.badgeBg,
+              border: Border.all(color: palette.background, width: 3),
             ),
-            child: const Icon(
+            child: Icon(
               Icons.photo_library_outlined,
               size: 16,
-              color: AppColors.textPrimary,
+              color: palette.badgeIcon,
             ),
           ),
         ),
@@ -60,7 +62,7 @@ class EditProfileAvatarSection extends StatelessWidget {
               child: Text(
                 hasPhoto ? 'Change photo' : 'Choose from gallery',
                 style: AppTextStyles.toggleLabel.copyWith(
-                  color: AppColors.link,
+                  color: palette.link,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -72,7 +74,7 @@ class EditProfileAvatarSection extends StatelessWidget {
                 child: Text(
                   'Remove',
                   style: AppTextStyles.toggleLabel.copyWith(
-                    color: AppColors.dangerText,
+                    color: palette.dangerText,
                     fontWeight: FontWeight.w600,
                   ),
                 ),

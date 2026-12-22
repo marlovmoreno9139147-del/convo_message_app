@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../../core/theme/convo_palette.dart';
 import '../../../shared/widgets/atoms/app_avatar.dart';
 import '../models/chat_preview.dart';
 
@@ -13,6 +14,8 @@ class ChatListTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
+
     return InkWell(
       onTap: onTap,
       child: Padding(
@@ -32,20 +35,29 @@ class ChatListTile extends StatelessWidget {
                     chat.title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: AppTextStyles.chatTitle,
+                    style: AppTextStyles.chatTitle.copyWith(
+                      color: palette.textPrimary,
+                    ),
                   ),
                   const SizedBox(height: 2),
                   Text(
                     chat.lastMessage,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: AppTextStyles.chatSubtitle,
+                    style: AppTextStyles.chatSubtitle.copyWith(
+                      color: palette.textSecondary,
+                    ),
                   ),
                 ],
               ),
             ),
             const SizedBox(width: AppSpacing.sm),
-            Text(chat.timeLabel, style: AppTextStyles.chatTime),
+            Text(
+              chat.timeLabel,
+              style: AppTextStyles.chatTime.copyWith(
+                color: palette.textSecondary,
+              ),
+            ),
           ],
         ),
       ),

@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../../core/theme/convo_palette.dart';
 
 class AppFilterChip extends StatelessWidget {
   const AppFilterChip({
@@ -18,6 +18,8 @@ class AppFilterChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
+
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -32,15 +34,20 @@ class AppFilterChip extends StatelessWidget {
           ),
           decoration: BoxDecoration(
             color: isSelected
-                ? AppColors.filterActiveBg
-                : AppColors.filterInactiveBg,
+                ? palette.filterActiveBg
+                : palette.filterInactiveBg,
             borderRadius: BorderRadius.circular(100),
             border: Border.all(
-              color: isSelected ? AppColors.primary : AppColors.filterBorder,
+              color: isSelected ? palette.primary : palette.filterBorder,
               width: 1,
             ),
           ),
-          child: Text(label, style: AppTextStyles.filterChipLabel),
+          child: Text(
+            label,
+            style: AppTextStyles.filterChipLabel.copyWith(
+              color: palette.textPrimary,
+            ),
+          ),
         ),
       ),
     );

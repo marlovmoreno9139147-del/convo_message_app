@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../../core/theme/convo_palette.dart';
 
 class AppSegmentedToggle extends StatelessWidget {
   const AppSegmentedToggle({
@@ -17,12 +17,14 @@ class AppSegmentedToggle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
+
     return Container(
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
-        color: AppColors.toggleTrackBg,
+        color: palette.toggleTrackBg,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: AppColors.cardBorder, width: 1),
+        border: Border.all(color: palette.cardBorder, width: 1),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -44,7 +46,7 @@ class AppSegmentedToggle extends StatelessWidget {
                 ),
                 decoration: BoxDecoration(
                   color: isSelected
-                      ? AppColors.toggleActiveBg
+                      ? palette.toggleActiveBg
                       : Colors.transparent,
                   borderRadius: BorderRadius.circular(7),
                 ),
@@ -52,8 +54,8 @@ class AppSegmentedToggle extends StatelessWidget {
                   options[index],
                   style: AppTextStyles.toggleLabel.copyWith(
                     color: isSelected
-                        ? AppColors.textPrimary
-                        : AppColors.sectionLabel,
+                        ? palette.textPrimary
+                        : palette.sectionLabel,
                     fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
                   ),
                 ),

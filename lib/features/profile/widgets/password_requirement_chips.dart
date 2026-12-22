@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../../core/theme/convo_palette.dart';
 
 abstract final class PasswordRules {
   static bool hasMinLength(String password) => password.length >= 8;
@@ -50,29 +50,27 @@ class _RequirementChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
+
     return AnimatedContainer(
       duration: const Duration(milliseconds: 160),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
-        color: isMet ? AppColors.chipActiveBg : AppColors.chipBg,
+        color: isMet ? palette.chipActiveBg : palette.chipBg,
         borderRadius: BorderRadius.circular(100),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           if (isMet)
-            const Icon(
-              Icons.check_circle_rounded,
-              size: 13,
-              color: AppColors.success,
-            )
+            Icon(Icons.check_circle_rounded, size: 13, color: palette.success)
           else
             Container(
               width: 11,
               height: 11,
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: AppColors.chipDot,
+                color: palette.chipDot,
               ),
             ),
           const SizedBox(width: 6),
@@ -80,7 +78,7 @@ class _RequirementChip extends StatelessWidget {
             label,
             style: AppTextStyles.toggleLabel.copyWith(
               fontSize: 11.5,
-              color: isMet ? AppColors.chipActiveText : AppColors.chipText,
+              color: isMet ? palette.chipActiveText : palette.chipText,
               fontWeight: FontWeight.w500,
             ),
           ),

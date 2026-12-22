@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../../core/theme/convo_palette.dart';
 import '../../../shared/utils/app_snackbar.dart';
 import '../../../shared/widgets/atoms/app_google_icon.dart';
 import '../../../shared/widgets/atoms/app_outlined_danger_button.dart';
@@ -163,33 +164,49 @@ class _PasswordSecurityScreenState extends State<PasswordSecurityScreen> {
     if (_isBusy) return;
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: AppColors.cardBg,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
-          side: const BorderSide(color: AppColors.cardBorder),
-        ),
-        title: Text('Unlink $label?', style: AppTextStyles.settingsTitle),
-        content: Text(
-          'You will no longer be able to sign in to this account using $label.',
-          style: AppTextStyles.settingsSubtitle,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: Text(
-              'Cancel',
-              style: AppTextStyles.toggleLabel.copyWith(
-                color: AppColors.textSecondary,
-              ),
+      builder: (dialogContext) {
+        final palette = dialogContext.palette;
+
+        return AlertDialog(
+          backgroundColor: palette.cardBg,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
+            side: BorderSide(color: palette.cardBorder),
+          ),
+          title: Text(
+            'Unlink $label?',
+            style: AppTextStyles.settingsTitle.copyWith(
+              color: palette.textPrimary,
             ),
           ),
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: Text('Unlink', style: AppTextStyles.dangerButtonLabel),
+          content: Text(
+            'You will no longer be able to sign in to this account using $label.',
+            style: AppTextStyles.settingsSubtitle.copyWith(
+              color: palette.sectionLabel,
+            ),
           ),
-        ],
-      ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: Text(
+                'Cancel',
+                style: AppTextStyles.toggleLabel.copyWith(
+                  color: palette.textSecondary,
+                ),
+              ),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: Text(
+                'Unlink',
+                style: AppTextStyles.dangerButtonLabel.copyWith(
+                  color: palette.dangerText,
+                ),
+              ),
+            ),
+          ],
+        );
+      },
     );
     if (confirmed != true || !mounted) return;
 
@@ -249,8 +266,12 @@ class _PasswordSecurityScreenState extends State<PasswordSecurityScreen> {
     }
   }
 
-  Widget _buildStatusPill({required String label, required bool isPositive}) {
-    final color = isPositive ? AppColors.success : AppColors.dangerText;
+  Widget _buildStatusPill(
+    ConvoPalette palette, {
+    required String label,
+    required bool isPositive,
+  }) {
+    final color = isPositive ? palette.success : palette.dangerText;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
@@ -271,6 +292,7 @@ class _PasswordSecurityScreenState extends State<PasswordSecurityScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     final user = _user;
     final email = user?.email?.trim() ?? '';
     final hasEmail = email.isNotEmpty;
@@ -278,7 +300,7 @@ class _PasswordSecurityScreenState extends State<PasswordSecurityScreen> {
     final canUnlink = _providerCount > 1;
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: palette.background,
       body: Column(
         children: [
           const AppTopBar(title: 'Password & security'),
@@ -312,6 +334,7 @@ class _PasswordSecurityScreenState extends State<PasswordSecurityScreen> {
                                     : 'No email attached',
                                 trailing: hasEmail
                                     ? _buildStatusPill(
+                                        palette,
                                         label: isVerified
                                             ? 'Verified'
                                             : 'Unverified',
@@ -328,21 +351,21 @@ class _PasswordSecurityScreenState extends State<PasswordSecurityScreen> {
                                       ? null
                                       : _handleSendVerification,
                                   trailing: _busyAction == 'verify'
-                                      ? const SizedBox(
+                                      ? SizedBox(
                                           width: 18,
                                           height: 18,
                                           child: CircularProgressIndicator(
                                             strokeWidth: 2,
-                                            color: AppColors.primary,
+                                            color: palette.primary,
                                           ),
                                         )
                                       : IconButton(
                                           onPressed: _handleRefreshVerification,
                                           tooltip: 'Refresh status',
-                                          icon: const Icon(
+                                          icon: Icon(
                                             Icons.refresh_rounded,
                                             size: 20,
-                                            color: AppColors.link,
+                                            color: palette.link,
                                           ),
                                         ),
                                 ),
@@ -370,12 +393,12 @@ class _PasswordSecurityScreenState extends State<PasswordSecurityScreen> {
                                         ? null
                                         : _handleForgotPassword,
                                     trailing: _busyAction == 'reset'
-                                        ? const SizedBox(
+                                        ? SizedBox(
                                             width: 18,
                                             height: 18,
                                             child: CircularProgressIndicator(
                                               strokeWidth: 2,
-                                              color: AppColors.primary,
+                                              color: palette.primary,
                                             ),
                                           )
                                         : null,
@@ -403,10 +426,10 @@ class _PasswordSecurityScreenState extends State<PasswordSecurityScreen> {
                             title: 'Sign-in Methods',
                             children: [
                               SignInMethodTile(
-                                icon: const Icon(
+                                icon: Icon(
                                   Icons.email_outlined,
                                   size: 20,
-                                  color: AppColors.textPrimary,
+                                  color: palette.textPrimary,
                                 ),
                                 title: 'Email & Password',
                                 subtitle: _hasPassword

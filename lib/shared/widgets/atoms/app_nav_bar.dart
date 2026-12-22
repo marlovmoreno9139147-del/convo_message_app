@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
+import '../../../core/theme/convo_palette.dart';
 
 class AppNavItem {
   const AppNavItem({required this.icon, required this.semanticLabel});
@@ -24,6 +24,8 @@ class AppNavBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
+
     return Container(
       height: AppSpacing.navBarHeight,
       padding: const EdgeInsets.symmetric(
@@ -31,8 +33,9 @@ class AppNavBar extends StatelessWidget {
         vertical: AppSpacing.sm,
       ),
       decoration: BoxDecoration(
-        color: AppColors.navBarBg,
+        color: palette.navBarBg,
         borderRadius: BorderRadius.circular(100),
+        border: Border.all(color: palette.navBarBorder, width: 1),
       ),
       child: Row(
         children: List.generate(items.length, (index) {
@@ -56,7 +59,7 @@ class AppNavBar extends StatelessWidget {
                     margin: const EdgeInsets.symmetric(horizontal: 4),
                     decoration: BoxDecoration(
                       color: isSelected
-                          ? AppColors.navActiveBg
+                          ? palette.navActiveBg
                           : Colors.transparent,
                       borderRadius: BorderRadius.circular(100),
                     ),
@@ -64,8 +67,8 @@ class AppNavBar extends StatelessWidget {
                       item.icon,
                       size: 24,
                       color: isSelected
-                          ? AppColors.navActiveIcon
-                          : AppColors.textPrimary,
+                          ? palette.navActiveIcon
+                          : palette.textPrimary,
                     ),
                   ),
                 ),

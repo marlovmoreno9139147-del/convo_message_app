@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../../core/theme/convo_palette.dart';
 
 enum PhotoOption { gallery, remove }
 
@@ -11,12 +11,14 @@ abstract final class PhotoOptionsSheet {
     BuildContext context, {
     required bool hasCurrentPhoto,
   }) {
+    final palette = context.palette;
+
     return showModalBottomSheet<PhotoOption>(
       context: context,
-      backgroundColor: AppColors.cardBg,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-        side: BorderSide(color: AppColors.cardBorder),
+      backgroundColor: palette.cardBg,
+      shape: RoundedRectangleBorder(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+        side: BorderSide(color: palette.cardBorder),
       ),
       builder: (sheetContext) => SafeArea(
         child: Padding(
@@ -35,7 +37,7 @@ abstract final class PhotoOptionsSheet {
                   width: 36,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: AppColors.cardBorder,
+                    color: palette.cardBorder,
                     borderRadius: BorderRadius.circular(100),
                   ),
                 ),
@@ -45,7 +47,9 @@ abstract final class PhotoOptionsSheet {
                 padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
                 child: Text(
                   'Profile photo',
-                  style: AppTextStyles.settingsTitle,
+                  style: AppTextStyles.settingsTitle.copyWith(
+                    color: palette.textPrimary,
+                  ),
                 ),
               ),
               const SizedBox(height: AppSpacing.sm),
@@ -53,17 +57,22 @@ abstract final class PhotoOptionsSheet {
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(AppSpacing.inputRadius),
                 ),
-                leading: const Icon(
+                leading: Icon(
                   Icons.photo_library_outlined,
-                  color: AppColors.textPrimary,
+                  color: palette.textPrimary,
                 ),
                 title: Text(
                   'Choose from gallery',
-                  style: AppTextStyles.settingsTitle.copyWith(fontSize: 15),
+                  style: AppTextStyles.settingsTitle.copyWith(
+                    color: palette.textPrimary,
+                    fontSize: 15,
+                  ),
                 ),
                 subtitle: Text(
                   'JPEG, PNG, or WebP (max 5 MB)',
-                  style: AppTextStyles.settingsSubtitle,
+                  style: AppTextStyles.settingsSubtitle.copyWith(
+                    color: palette.sectionLabel,
+                  ),
                 ),
                 onTap: () =>
                     Navigator.of(sheetContext).pop(PhotoOption.gallery),
@@ -73,13 +82,15 @@ abstract final class PhotoOptionsSheet {
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(AppSpacing.inputRadius),
                   ),
-                  leading: const Icon(
+                  leading: Icon(
                     Icons.delete_outline_rounded,
-                    color: AppColors.dangerText,
+                    color: palette.dangerText,
                   ),
                   title: Text(
                     'Remove photo',
-                    style: AppTextStyles.dangerButtonLabel,
+                    style: AppTextStyles.dangerButtonLabel.copyWith(
+                      color: palette.dangerText,
+                    ),
                   ),
                   onTap: () =>
                       Navigator.of(sheetContext).pop(PhotoOption.remove),

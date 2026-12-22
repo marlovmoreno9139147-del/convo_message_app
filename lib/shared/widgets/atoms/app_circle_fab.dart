@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
+import '../../../core/theme/convo_palette.dart';
 
 class AppCircleFab extends StatelessWidget {
   const AppCircleFab({
@@ -21,7 +21,7 @@ class AppCircleFab extends StatelessWidget {
       width: AppSpacing.fabSize,
       height: AppSpacing.fabSize,
       child: Material(
-        color: AppColors.primary,
+        color: context.palette.primary,
         shape: const CircleBorder(),
         elevation: 0,
         child: InkWell(
@@ -29,9 +29,7 @@ class AppCircleFab extends StatelessWidget {
           customBorder: const CircleBorder(),
           child: Tooltip(
             message: tooltip ?? '',
-            child: Center(
-              child: Icon(icon, size: 30, color: AppColors.textPrimary),
-            ),
+            child: Center(child: Icon(icon, size: 30, color: Colors.white)),
           ),
         ),
       ),

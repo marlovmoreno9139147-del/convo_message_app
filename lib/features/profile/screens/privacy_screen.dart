@@ -1,9 +1,8 @@
-
 import 'package:flutter/material.dart';
 
-import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../../core/theme/convo_palette.dart';
 import '../../../shared/utils/app_snackbar.dart';
 import '../../../shared/widgets/atoms/app_top_bar.dart';
 import '../../auth/services/auth_service.dart';
@@ -134,33 +133,49 @@ class _PrivacyScreenState extends State<PrivacyScreen> {
 
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: AppColors.cardBg,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
-          side: const BorderSide(color: AppColors.cardBorder),
-        ),
-        title: Text('Reset QR code?', style: AppTextStyles.settingsTitle),
-        content: Text(
-          'Your previously shared QR code will stop working immediately, and a new one will be generated.',
-          style: AppTextStyles.settingsSubtitle,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: Text(
-              'Cancel',
-              style: AppTextStyles.toggleLabel.copyWith(
-                color: AppColors.textSecondary,
-              ),
+      builder: (dialogContext) {
+        final palette = dialogContext.palette;
+
+        return AlertDialog(
+          backgroundColor: palette.cardBg,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
+            side: BorderSide(color: palette.cardBorder),
+          ),
+          title: Text(
+            'Reset QR code?',
+            style: AppTextStyles.settingsTitle.copyWith(
+              color: palette.textPrimary,
             ),
           ),
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: Text('Reset', style: AppTextStyles.dangerButtonLabel),
+          content: Text(
+            'Your previously shared QR code will stop working immediately, and a new one will be generated.',
+            style: AppTextStyles.settingsSubtitle.copyWith(
+              color: palette.sectionLabel,
+            ),
           ),
-        ],
-      ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: Text(
+                'Cancel',
+                style: AppTextStyles.toggleLabel.copyWith(
+                  color: palette.textSecondary,
+                ),
+              ),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: Text(
+                'Reset',
+                style: AppTextStyles.dangerButtonLabel.copyWith(
+                  color: palette.dangerText,
+                ),
+              ),
+            ),
+          ],
+        );
+      },
     );
     if (confirmed != true || !mounted) return;
 
@@ -180,31 +195,29 @@ class _PrivacyScreenState extends State<PrivacyScreen> {
     }
   }
 
-  Widget _buildAudienceTrailing(String label) {
+  Widget _buildAudienceTrailing(String label, ConvoPalette palette) {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(
           label,
           style: AppTextStyles.settingsSubtitle.copyWith(
-            color: AppColors.textSecondary,
+            color: palette.textSecondary,
             fontSize: 13,
           ),
         ),
         const SizedBox(width: 4),
-        const Icon(
-          Icons.chevron_right_rounded,
-          size: 22,
-          color: AppColors.chevron,
-        ),
+        Icon(Icons.chevron_right_rounded, size: 22, color: palette.chevron),
       ],
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
+
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: palette.background,
       body: Column(
         children: [
           const AppTopBar(title: 'Privacy'),
@@ -275,6 +288,7 @@ class _PrivacyScreenState extends State<PrivacyScreen> {
                                   subtitle: 'Who can start a chat with you',
                                   trailing: _buildAudienceTrailing(
                                     privacy.messageAudience.label,
+                                    palette,
                                   ),
                                   onTap: () => _openAudienceChoice(
                                     key: 'messageAudience',
@@ -292,6 +306,7 @@ class _PrivacyScreenState extends State<PrivacyScreen> {
                                   subtitle: 'Who can view your stories',
                                   trailing: _buildAudienceTrailing(
                                     privacy.storyAudience.label,
+                                    palette,
                                   ),
                                   onTap: () => _openAudienceChoice(
                                     key: 'storyAudience',
@@ -307,6 +322,7 @@ class _PrivacyScreenState extends State<PrivacyScreen> {
                                   subtitle: 'Who can see your profile picture',
                                   trailing: _buildAudienceTrailing(
                                     privacy.photoAudience.label,
+                                    palette,
                                   ),
                                   onTap: () => _openAudienceChoice(
                                     key: 'photoAudience',
@@ -321,6 +337,7 @@ class _PrivacyScreenState extends State<PrivacyScreen> {
                                   subtitle: 'Who can add you to group chats',
                                   trailing: _buildAudienceTrailing(
                                     privacy.groupInviteAudience.label,
+                                    palette,
                                   ),
                                   onTap: () => _openAudienceChoice(
                                     key: 'groupInviteAudience',
@@ -348,12 +365,12 @@ class _PrivacyScreenState extends State<PrivacyScreen> {
                                       ? null
                                       : _handleResetQrCode,
                                   trailing: _isResettingQr
-                                      ? const SizedBox(
+                                      ? SizedBox(
                                           width: 18,
                                           height: 18,
                                           child: CircularProgressIndicator(
                                             strokeWidth: 2,
-                                            color: AppColors.primary,
+                                            color: palette.primary,
                                           ),
                                         )
                                       : null,
@@ -364,27 +381,28 @@ class _PrivacyScreenState extends State<PrivacyScreen> {
                             Container(
                               padding: const EdgeInsets.all(AppSpacing.md),
                               decoration: BoxDecoration(
-                                color: AppColors.cardBg,
+                                color: palette.cardBg,
                                 borderRadius: BorderRadius.circular(
                                   AppSpacing.cardRadius,
                                 ),
-                                border: Border.all(
-                                  color: AppColors.cardDivider,
-                                ),
+                                border: Border.all(color: palette.cardDivider),
                               ),
                               child: Row(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  const Icon(
+                                  Icon(
                                     Icons.info_outline_rounded,
                                     size: 18,
-                                    color: AppColors.sectionLabel,
+                                    color: palette.sectionLabel,
                                   ),
                                   const SizedBox(width: AppSpacing.s12),
                                   Expanded(
                                     child: Text(
                                       'Your choices are saved immediately to your account and will be applied automatically across Chats, Stories, Search, and Friends.',
-                                      style: AppTextStyles.settingsSubtitle,
+                                      style: AppTextStyles.settingsSubtitle
+                                          .copyWith(
+                                            color: palette.sectionLabel,
+                                          ),
                                     ),
                                   ),
                                 ],

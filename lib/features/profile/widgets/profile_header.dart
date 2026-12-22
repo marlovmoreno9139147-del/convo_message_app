@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../../core/theme/convo_palette.dart';
 import '../../../shared/widgets/atoms/app_avatar.dart';
 
 class ProfileHeader extends StatelessWidget {
@@ -21,6 +21,8 @@ class ProfileHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
+
     return Column(
       children: [
         AppAvatar(
@@ -34,13 +36,13 @@ class ProfileHeader extends StatelessWidget {
             height: 34,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: AppColors.badgeBg,
-              border: Border.all(color: AppColors.background, width: 3),
+              color: palette.badgeBg,
+              border: Border.all(color: palette.background, width: 3),
             ),
-            child: const Icon(
+            child: Icon(
               Icons.camera_alt_rounded,
               size: 16,
-              color: AppColors.textPrimary,
+              color: palette.badgeIcon,
             ),
           ),
         ),
@@ -50,7 +52,7 @@ class ProfileHeader extends StatelessWidget {
           textAlign: TextAlign.center,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: AppTextStyles.profileName,
+          style: AppTextStyles.profileName.copyWith(color: palette.textPrimary),
         ),
         const SizedBox(height: AppSpacing.xs),
         Text(
@@ -58,7 +60,9 @@ class ProfileHeader extends StatelessWidget {
           textAlign: TextAlign.center,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: AppTextStyles.profileHandle,
+          style: AppTextStyles.profileHandle.copyWith(
+            color: palette.sectionLabel,
+          ),
         ),
       ],
     );

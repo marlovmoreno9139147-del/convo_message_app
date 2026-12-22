@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../../core/theme/convo_palette.dart';
 
 class EditProfileTextField extends StatelessWidget {
   const EditProfileTextField({
@@ -47,6 +47,7 @@ class EditProfileTextField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     final borderRadius = BorderRadius.circular(AppSpacing.inputRadius);
 
     return Column(
@@ -56,7 +57,12 @@ class EditProfileTextField extends StatelessWidget {
           padding: const EdgeInsets.only(left: 2, bottom: AppSpacing.sm),
           child: Row(
             children: [
-              Text(label.toUpperCase(), style: AppTextStyles.sectionHeader),
+              Text(
+                label.toUpperCase(),
+                style: AppTextStyles.sectionHeader.copyWith(
+                  color: palette.sectionLabel,
+                ),
+              ),
               const Spacer(),
               if (showCounter && maxLength != null)
                 ValueListenableBuilder<TextEditingValue>(
@@ -64,6 +70,7 @@ class EditProfileTextField extends StatelessWidget {
                   builder: (_, value, _) => Text(
                     '${value.text.length}/$maxLength',
                     style: AppTextStyles.settingsSubtitle.copyWith(
+                      color: palette.sectionLabel,
                       fontSize: 11.5,
                     ),
                   ),
@@ -84,8 +91,8 @@ class EditProfileTextField extends StatelessWidget {
           textCapitalization: textCapitalization,
           inputFormatters: inputFormatters,
           onChanged: onChanged,
-          style: AppTextStyles.inputText,
-          cursorColor: AppColors.primary,
+          style: AppTextStyles.inputText.copyWith(color: palette.textPrimary),
+          cursorColor: palette.primary,
           buildCounter: (
             _, {
             required int currentLength,
@@ -94,51 +101,47 @@ class EditProfileTextField extends StatelessWidget {
           }) => null,
           decoration: InputDecoration(
             hintText: hintText,
-            hintStyle: AppTextStyles.inputHint,
+            hintStyle: AppTextStyles.inputHint.copyWith(
+              color: palette.textMuted,
+            ),
             prefixText: prefixText,
             prefixStyle: AppTextStyles.inputText.copyWith(
-              color: AppColors.sectionLabel,
+              color: palette.sectionLabel,
             ),
             errorText: errorText,
             errorStyle: AppTextStyles.settingsSubtitle.copyWith(
-              color: AppColors.dangerText,
+              color: palette.dangerText,
               fontSize: 12,
             ),
             filled: true,
-            fillColor: AppColors.inputFill,
+            fillColor: palette.inputFill,
             contentPadding: const EdgeInsets.symmetric(
               horizontal: AppSpacing.md,
               vertical: 14,
             ),
             border: OutlineInputBorder(
               borderRadius: borderRadius,
-              borderSide: const BorderSide(color: AppColors.inputBorder),
+              borderSide: BorderSide(color: palette.inputBorder),
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: borderRadius,
-              borderSide: const BorderSide(color: AppColors.inputBorder),
+              borderSide: BorderSide(color: palette.inputBorder),
             ),
             disabledBorder: OutlineInputBorder(
               borderRadius: borderRadius,
-              borderSide: const BorderSide(color: AppColors.cardDivider),
+              borderSide: BorderSide(color: palette.cardDivider),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: borderRadius,
-              borderSide: const BorderSide(
-                color: AppColors.primary,
-                width: 1.4,
-              ),
+              borderSide: BorderSide(color: palette.primary, width: 1.4),
             ),
             errorBorder: OutlineInputBorder(
               borderRadius: borderRadius,
-              borderSide: const BorderSide(color: AppColors.dangerText),
+              borderSide: BorderSide(color: palette.dangerText),
             ),
             focusedErrorBorder: OutlineInputBorder(
               borderRadius: borderRadius,
-              borderSide: const BorderSide(
-                color: AppColors.dangerText,
-                width: 1.4,
-              ),
+              borderSide: BorderSide(color: palette.dangerText, width: 1.4),
             ),
           ),
         ),
