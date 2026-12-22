@@ -9,6 +9,7 @@ import '../../../shared/widgets/atoms/app_google_icon.dart';
 import '../../../shared/widgets/atoms/app_social_button.dart';
 import '../widgets/auth_footer_link.dart';
 import '../widgets/login_form.dart';
+import 'signup_screen.dart';
 
 class LoginScreen extends StatelessWidget {
   const LoginScreen({super.key});
@@ -33,9 +34,9 @@ class LoginScreen extends StatelessWidget {
     debugPrint('Continue with Facebook tapped.');
   }
 
-  void _handleSignUp() {
-    // TODO: Navigate to Sign Up screen.
-    debugPrint('Sign Up tapped.');
+  void _handleSignUp(BuildContext context) {
+    Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (_) => const SignUpScreen()));
   }
 
   @override
@@ -47,6 +48,7 @@ class LoginScreen extends StatelessWidget {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 480),
             child: SingleChildScrollView(
+              physics: const ClampingScrollPhysics(),
               padding: const EdgeInsets.symmetric(
                 horizontal: AppSpacing.lg,
                 vertical: AppSpacing.xl,
@@ -112,7 +114,7 @@ class LoginScreen extends StatelessWidget {
                   AuthFooterLink(
                     prompt: "Don't have any account?",
                     actionLabel: 'Sign Up',
-                    onTap: _handleSignUp,
+                    onTap: () => _handleSignUp(context),
                   ),
                 ],
               ),

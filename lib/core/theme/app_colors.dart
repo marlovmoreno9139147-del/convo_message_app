@@ -12,11 +12,19 @@ abstract final class AppColors {
   static const Color indicatorActive = Color(0xFF0EA5E9);
   static const Color indicatorInactive = Color(0xFF737D8C);
   static const Color dividerLine = Color(0xFFCBD5E1);
+  static const Color success = Color(0xFF10B981);
 
   // Social Buttons
   static const Color googleBg = Color(0xFFFFFFFF);
   static const Color googleText = Color(0xFF0F172A);
   static const Color facebookBg = Color(0xFF0099FF);
+
+  // Requirement Chips
+  static const Color chipBg = Color(0xFFE5E7EB);
+  static const Color chipDot = Color(0xFF5D6B7E);
+  static const Color chipText = Color(0xFF0F172A);
+  static const Color chipActiveBg = Color(0xFFD1FAE5);
+  static const Color chipActiveText = Color(0xFF065F46);
 
   // Typography
   static const Color textPrimary = Color(0xFFFFFFFF);

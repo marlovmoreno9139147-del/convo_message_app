@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../constants/app_fontstyle.dart';
 import 'app_colors.dart';
 
@@ -71,5 +72,10 @@ abstract final class AppTextStyles {
   static final TextStyle captionLink = AppFontStyle.bold.copyWith(
     fontSize: 13,
     color: AppColors.link,
+  );
+
+  static final TextStyle chipLabel = AppFontStyle.medium.copyWith(
+    fontSize: 10.5,
+    color: AppColors.chipText,
   );
 }
