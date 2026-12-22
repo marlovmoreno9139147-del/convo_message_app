@@ -2,14 +2,24 @@ import 'package:flutter/material.dart';
 
 abstract final class AppColors {
   // Surfaces
-  static const Color background = Color(0xFF0F172A);
+  static const Color background = Color(0xFF0B1220);
+  static const Color inputFill = Color(0xFF151F30);
+  static const Color inputBorder = Color(0xFF334155);
 
   // Brand & Accents
   static const Color primary = Color(0xFF3B82F6);
+  static const Color link = Color(0xFF0099FF);
   static const Color indicatorActive = Color(0xFF0EA5E9);
   static const Color indicatorInactive = Color(0xFF737D8C);
+  static const Color dividerLine = Color(0xFFCBD5E1);
+
+  // Social Buttons
+  static const Color googleBg = Color(0xFFFFFFFF);
+  static const Color googleText = Color(0xFF0F172A);
+  static const Color facebookBg = Color(0xFF0099FF);
 
   // Typography
   static const Color textPrimary = Color(0xFFFFFFFF);
   static const Color textSecondary = Color(0xFFCBD5E1);
+  static const Color textMuted = Color(0xFF6B778C);
 }

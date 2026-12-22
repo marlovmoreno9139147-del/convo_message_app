@@ -16,10 +16,31 @@ abstract final class AppTextStyles {
     color: AppColors.textPrimary,
   );
 
+  static final TextStyle bodyLarge = AppFontStyle.regular.copyWith(
+    fontSize: 15,
+    height: 1.45,
+    color: AppColors.textSecondary,
+  );
+
   static final TextStyle bodyMedium = AppFontStyle.regular.copyWith(
     fontSize: 14,
     height: 1.5,
     color: AppColors.textSecondary,
+  );
+
+  static final TextStyle inputLabel = AppFontStyle.medium.copyWith(
+    fontSize: 15,
+    color: AppColors.textPrimary,
+  );
+
+  static final TextStyle inputText = AppFontStyle.regular.copyWith(
+    fontSize: 15,
+    color: AppColors.textPrimary,
+  );
+
+  static final TextStyle inputHint = AppFontStyle.regular.copyWith(
+    fontSize: 14,
+    color: AppColors.textMuted,
   );
 
   static final TextStyle buttonLabel = AppFontStyle.semiBold.copyWith(
@@ -27,8 +48,28 @@ abstract final class AppTextStyles {
     color: AppColors.textPrimary,
   );
 
+  static final TextStyle socialButtonLabel = AppFontStyle.bold.copyWith(
+    fontSize: 15,
+    color: AppColors.textPrimary,
+  );
+
   static final TextStyle textLink = AppFontStyle.regular.copyWith(
     fontSize: 15,
     color: AppColors.textPrimary,
+  );
+
+  static final TextStyle caption = AppFontStyle.regular.copyWith(
+    fontSize: 13,
+    color: AppColors.textSecondary,
+  );
+
+  static final TextStyle captionMuted = AppFontStyle.regular.copyWith(
+    fontSize: 13,
+    color: AppColors.textMuted,
+  );
+
+  static final TextStyle captionLink = AppFontStyle.bold.copyWith(
+    fontSize: 13,
+    color: AppColors.link,
   );
 }

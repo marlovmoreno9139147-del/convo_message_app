@@ -10,5 +10,9 @@ abstract final class AppSpacing {
   // Component sizing
   static const double buttonHeight = 56.0;
   static const double buttonRadius = 16.0;
+  static const double socialButtonHeight = 50.0;
+  static const double socialButtonRadius = 14.0;
+  static const double inputRadius = 12.0;
   static const double logoSize = 38.0;
+  static const double authLogoSize = 92.0;
 }

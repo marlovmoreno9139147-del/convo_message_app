@@ -7,6 +7,7 @@ import '../../../shared/widgets/atoms/app_primary_button.dart';
 import '../data/onboarding_data.dart';
 import '../widgets/onboarding_header.dart';
 import '../widgets/onboarding_slide.dart';
+import '../../auth/screens/login_screen.dart';
 
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key});
@@ -27,10 +28,15 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     super.dispose();
   }
 
+  void _goToLogin() {
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute<void>(builder: (_) => const LoginScreen()),
+    );
+  }
+
   void _handleNext() {
     if (_isLastPage) {
-      // TODO: Navigate to Onboarding 2 once added, or to Log In screen.
-      debugPrint('Onboarding completed / Next tapped on last loaded slide.');
+      _goToLogin();
       return;
     }
 
@@ -40,18 +46,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     );
   }
 
-  void _handleSkip() {
-    // TODO: Navigate directly to Log In / Sign Up screen.
-    debugPrint('Skip tapped.');
-  }
+  void _handleSkip() => _goToLogin();
 
   @override
   Widget build(BuildContext context) {
     final currentItem = onboardingItems[_currentIndex];
-    // Keeps both pills visible to match Onboarding 1 while Slide 2 is pending.
-    final indicatorCount = onboardingItems.length > 1
-        ? onboardingItems.length
-        : 2;
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -84,7 +83,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 ),
                 const SizedBox(height: AppSpacing.xl),
                 AppPageIndicator(
-                  count: indicatorCount,
+                  count: onboardingItems.length,
                   currentIndex: _currentIndex,
                 ),
                 const SizedBox(height: AppSpacing.xl),
