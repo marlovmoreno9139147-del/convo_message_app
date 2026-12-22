@@ -113,4 +113,46 @@ abstract final class AppTextStyles {
     fontSize: 13.5,
     color: AppColors.textMuted,
   );
+
+  static final TextStyle topBarTitle = AppFontStyle.medium.copyWith(
+    fontSize: 19,
+    color: AppColors.textPrimary,
+  );
+
+  static final TextStyle profileName = AppFontStyle.bold.copyWith(
+    fontSize: 22,
+    letterSpacing: -0.3,
+    color: AppColors.textPrimary,
+  );
+
+  static final TextStyle profileHandle = AppFontStyle.regular.copyWith(
+    fontSize: 14,
+    color: AppColors.sectionLabel,
+  );
+
+  static final TextStyle sectionHeader = AppFontStyle.semiBold.copyWith(
+    fontSize: 11.5,
+    letterSpacing: 1.0,
+    color: AppColors.sectionLabel,
+  );
+
+  static final TextStyle settingsTitle = AppFontStyle.semiBold.copyWith(
+    fontSize: 15.5,
+    color: AppColors.textPrimary,
+  );
+
+  static final TextStyle settingsSubtitle = AppFontStyle.regular.copyWith(
+    fontSize: 12.5,
+    color: AppColors.sectionLabel,
+  );
+
+  static final TextStyle toggleLabel = AppFontStyle.medium.copyWith(
+    fontSize: 12.5,
+    color: AppColors.sectionLabel,
+  );
+
+  static final TextStyle dangerButtonLabel = AppFontStyle.semiBold.copyWith(
+    fontSize: 15,
+    color: AppColors.dangerText,
+  );
 }

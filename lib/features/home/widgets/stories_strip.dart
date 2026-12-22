@@ -9,11 +9,13 @@ import '../models/online_user.dart';
 class StoriesStrip extends StatelessWidget {
   const StoriesStrip({
     super.key,
+    this.currentUserPhotoUrl,
     required this.onlineUsers,
     required this.onCreateStory,
     required this.onUserTap,
   });
 
+  final String? currentUserPhotoUrl;
   final List<OnlineUser> onlineUsers;
   final VoidCallback onCreateStory;
   final ValueChanged<OnlineUser> onUserTap;
@@ -36,6 +38,7 @@ class StoriesStrip extends StatelessWidget {
                 children: [
                   AppAvatar(
                     size: AppSpacing.avatarLg,
+                    imageUrl: currentUserPhotoUrl,
                     onTap: onCreateStory,
                     badge: Container(
                       width: 22,

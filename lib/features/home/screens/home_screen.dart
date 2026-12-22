@@ -1,9 +1,14 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../shared/widgets/atoms/app_search_bar.dart';
+import '../../auth/services/auth_service.dart';
+import '../../profile/models/user_profile.dart';
+import '../../profile/screens/profile_screen.dart';
+import '../../profile/services/profile_service.dart';
 import '../models/chat_filter.dart';
 import '../models/chat_preview.dart';
 import '../models/online_user.dart';
@@ -21,15 +26,30 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  final AuthService _authService = AuthService();
+  final ProfileService _profileService = ProfileService();
   final TextEditingController _searchController = TextEditingController();
+
+  User? _currentUser;
+  Stream<UserProfile?>? _profileStream;
 
   ChatFilter _selectedFilter = ChatFilter.all;
   int _selectedNavIndex = 0;
   String _searchQuery = '';
 
-  // Left intentionally empty until wired to Firestore streams.
+  // Left intentionally empty until wired to Firestore friends & presence.
   final List<OnlineUser> _onlineUsers = const [];
   final List<ChatPreview> _chats = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    _currentUser = _authService.currentUser;
+    final user = _currentUser;
+    if (user != null) {
+      _profileStream = _profileService.streamProfile(user.uid);
+    }
+  }
 
   @override
   void dispose() {
@@ -60,8 +80,8 @@ class _HomeScreenState extends State<HomeScreen> {
   };
 
   void _handleProfileTap() {
-    // TODO: Navigate to Profile screen.
-    debugPrint('Profile avatar tapped.');
+    Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (_) => const ProfileScreen()));
   }
 
   void _handleQrScanTap() {
@@ -91,89 +111,104 @@ class _HomeScreenState extends State<HomeScreen> {
             constraints: const BoxConstraints(maxWidth: 480),
             child: Stack(
               children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(
-                        AppSpacing.lg,
-                        AppSpacing.md,
-                        AppSpacing.lg,
-                        AppSpacing.md,
-                      ),
-                      child: HomeHeader(onProfileTap: _handleProfileTap),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.lg,
-                      ),
-                      child: AppSearchBar(
-                        controller: _searchController,
-                        hintText: 'Search people',
-                        trailingIcon: Icons.qr_code_scanner_rounded,
-                        trailingTooltip: 'Scan QR code',
-                        onChanged: (value) {
-                          setState(() => _searchQuery = value);
-                        },
-                        onTrailingTap: _handleQrScanTap,
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.lg),
-                    StoriesStrip(
-                      onlineUsers: _onlineUsers,
-                      onCreateStory: _handleCreateStory,
-                      onUserTap: (user) =>
-                          debugPrint('Online user tapped: ${user.uid}'),
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
-                    FilterChipsRow(
-                      selectedFilter: _selectedFilter,
-                      onFilterSelected: (filter) {
-                        setState(() => _selectedFilter = filter);
-                      },
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
-                    Expanded(
-                      child: chats.isEmpty
-                          ? Padding(
-                              padding: const EdgeInsets.only(bottom: 96),
-                              child: Center(
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    const Icon(
-                                      Icons.chat_bubble_outline_rounded,
-                                      size: 40,
-                                      color: AppColors.textMuted,
+                StreamBuilder<UserProfile?>(
+                  stream: _profileStream,
+                  builder: (context, snapshot) {
+                    final profile = snapshot.data;
+                    final photoUrl = profile != null
+                        ? (profile.hasPhoto ? profile.photoUrl : null)
+                        : _currentUser?.photoURL;
+
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(
+                            AppSpacing.lg,
+                            AppSpacing.md,
+                            AppSpacing.lg,
+                            AppSpacing.md,
+                          ),
+                          child: HomeHeader(
+                            profilePhotoUrl: photoUrl,
+                            onProfileTap: _handleProfileTap,
+                          ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.lg,
+                          ),
+                          child: AppSearchBar(
+                            controller: _searchController,
+                            hintText: 'Search people',
+                            trailingIcon: Icons.qr_code_scanner_rounded,
+                            trailingTooltip: 'Scan QR code',
+                            onChanged: (value) {
+                              setState(() => _searchQuery = value);
+                            },
+                            onTrailingTap: _handleQrScanTap,
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.lg),
+                        StoriesStrip(
+                          currentUserPhotoUrl: photoUrl,
+                          onlineUsers: _onlineUsers,
+                          onCreateStory: _handleCreateStory,
+                          onUserTap: (user) =>
+                              debugPrint('Online user tapped: ${user.uid}'),
+                        ),
+                        const SizedBox(height: AppSpacing.sm),
+                        FilterChipsRow(
+                          selectedFilter: _selectedFilter,
+                          onFilterSelected: (filter) {
+                            setState(() => _selectedFilter = filter);
+                          },
+                        ),
+                        const SizedBox(height: AppSpacing.sm),
+                        Expanded(
+                          child: chats.isEmpty
+                              ? Padding(
+                                  padding: const EdgeInsets.only(bottom: 96),
+                                  child: Center(
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        const Icon(
+                                          Icons.chat_bubble_outline_rounded,
+                                          size: 40,
+                                          color: AppColors.textMuted,
+                                        ),
+                                        const SizedBox(height: AppSpacing.s12),
+                                        Text(
+                                          _emptyTitle,
+                                          style: AppTextStyles.emptyTitle,
+                                        ),
+                                        const SizedBox(height: AppSpacing.xs),
+                                        Text(
+                                          'Tap + to start a conversation',
+                                          style: AppTextStyles.emptySubtitle,
+                                        ),
+                                      ],
                                     ),
-                                    const SizedBox(height: AppSpacing.s12),
-                                    Text(
-                                      _emptyTitle,
-                                      style: AppTextStyles.emptyTitle,
-                                    ),
-                                    const SizedBox(height: AppSpacing.xs),
-                                    Text(
-                                      'Tap + to start a conversation',
-                                      style: AppTextStyles.emptySubtitle,
-                                    ),
-                                  ],
+                                  ),
+                                )
+                              : ListView.builder(
+                                  padding: const EdgeInsets.only(bottom: 100),
+                                  itemCount: chats.length,
+                                  itemBuilder: (context, index) {
+                                    final chat = chats[index];
+                                    return ChatListTile(
+                                      chat: chat,
+                                      onTap: () => debugPrint(
+                                        'Chat tapped: ${chat.chatId}',
+                                      ),
+                                    );
+                                  },
                                 ),
-                              ),
-                            )
-                          : ListView.builder(
-                              padding: const EdgeInsets.only(bottom: 100),
-                              itemCount: chats.length,
-                              itemBuilder: (context, index) {
-                                final chat = chats[index];
-                                return ChatListTile(
-                                  chat: chat,
-                                  onTap: () =>
-                                      debugPrint('Chat tapped: ${chat.chatId}'),
-                                );
-                              },
-                            ),
-                    ),
-                  ],
+                        ),
+                      ],
+                    );
+                  },
                 ),
                 Positioned(
                   left: AppSpacing.md,

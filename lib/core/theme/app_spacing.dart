@@ -23,4 +23,11 @@ abstract final class AppSpacing {
   static const double searchHeight = 46.0;
   static const double navBarHeight = 64.0;
   static const double fabSize = 64.0;
+
+  // Profile sizing
+  static const double avatarXl = 116.0;
+  static const double topBarHeight = 60.0;
+  static const double cardRadius = 14.0;
+  static const double dangerButtonHeight = 52.0;
+  static const double dangerButtonRadius = 12.0;
 }

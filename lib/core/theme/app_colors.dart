@@ -41,4 +41,20 @@ abstract final class AppColors {
   static const Color textPrimary = Color(0xFFFFFFFF);
   static const Color textSecondary = Color(0xFFCBD5E1);
   static const Color textMuted = Color(0xFF6B778C);
+
+  // Profile & Settings
+  static const Color topBarBg = Color(0xFF2B3648);
+  static const Color cardBg = Color(0xFF162032);
+  static const Color cardBorder = Color(0xFF2F3D52);
+  static const Color cardDivider = Color(0xFF263347);
+  static const Color toggleTrackBg = Color(0xFF101929);
+  static const Color toggleActiveBg = Color(0xFF33445C);
+  static const Color badgeBg = Color(0xFF374357);
+  static const Color sectionLabel = Color(0xFF94A3B8);
+  static const Color chevron = Color(0xFF94A3B8);
+
+  // Destructive / Danger
+  static const Color dangerText = Color(0xFFF2B8B5);
+  static const Color dangerBorder = Color(0xFF5E3F4B);
+  static const Color dangerPressedBg = Color(0xFF2A1922);
 }
