@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../../core/theme/convo_palette.dart';
 import '../../../shared/utils/app_snackbar.dart';
 import '../../../shared/widgets/atoms/app_brand_mark.dart';
 import '../../../shared/widgets/atoms/app_divider_label.dart';
@@ -82,8 +83,10 @@ class _SignUpScreenState extends State<SignUpScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
+
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: palette.background,
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -111,13 +114,17 @@ class _SignUpScreenState extends State<SignUpScreen> {
                     Text(
                       'Create your account',
                       textAlign: TextAlign.center,
-                      style: AppTextStyles.headingLarge,
+                      style: AppTextStyles.headingLarge.copyWith(
+                        color: palette.textPrimary,
+                      ),
                     ),
                     const SizedBox(height: AppSpacing.sm),
                     Text(
                       'Join Convo and start chatting instantly',
                       textAlign: TextAlign.center,
-                      style: AppTextStyles.bodyLarge,
+                      style: AppTextStyles.bodyLarge.copyWith(
+                        color: palette.textSecondary,
+                      ),
                     ),
                     const SizedBox(height: AppSpacing.xl),
                     SignUpForm(
@@ -145,10 +152,10 @@ class _SignUpScreenState extends State<SignUpScreen> {
                             icon: const Icon(
                               Icons.facebook,
                               size: 22,
-                              color: AppColors.textPrimary,
+                              color: Colors.white,
                             ),
                             backgroundColor: AppColors.facebookBg,
-                            foregroundColor: AppColors.textPrimary,
+                            foregroundColor: Colors.white,
                             onPressed: _isLoading
                                 ? null
                                 : _handleFacebookSignUp,

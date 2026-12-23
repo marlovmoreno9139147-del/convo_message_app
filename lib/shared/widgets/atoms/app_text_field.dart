@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../../core/theme/convo_palette.dart';
 
 class AppTextField extends StatefulWidget {
   const AppTextField({
@@ -50,12 +50,16 @@ class _AppTextFieldState extends State<AppTextField> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     final errorColor = Theme.of(context).colorScheme.error;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(widget.label, style: AppTextStyles.inputLabel),
+        Text(
+          widget.label,
+          style: AppTextStyles.inputLabel.copyWith(color: palette.textPrimary),
+        ),
         const SizedBox(height: AppSpacing.sm),
         TextFormField(
           controller: widget.controller,
@@ -65,21 +69,23 @@ class _AppTextFieldState extends State<AppTextField> {
           autofillHints: widget.autofillHints,
           validator: widget.validator,
           onFieldSubmitted: widget.onFieldSubmitted,
-          style: AppTextStyles.inputText,
-          cursorColor: AppColors.primary,
+          style: AppTextStyles.inputText.copyWith(color: palette.textPrimary),
+          cursorColor: palette.primary,
           decoration: InputDecoration(
             hintText: widget.hintText,
-            hintStyle: AppTextStyles.inputHint,
+            hintStyle: AppTextStyles.inputHint.copyWith(
+              color: palette.textMuted,
+            ),
             filled: true,
-            fillColor: AppColors.inputFill,
+            fillColor: palette.inputFill,
             errorMaxLines: 2,
             contentPadding: const EdgeInsets.symmetric(
               horizontal: AppSpacing.md,
               vertical: AppSpacing.md,
             ),
-            border: _buildBorder(AppColors.inputBorder),
-            enabledBorder: _buildBorder(AppColors.inputBorder),
-            focusedBorder: _buildBorder(AppColors.primary, width: 1.4),
+            border: _buildBorder(palette.cardBorder),
+            enabledBorder: _buildBorder(palette.cardBorder),
+            focusedBorder: _buildBorder(palette.primary, width: 1.4),
             errorBorder: _buildBorder(errorColor),
             focusedErrorBorder: _buildBorder(errorColor, width: 1.4),
             suffixIcon: widget.isPassword
@@ -90,7 +96,7 @@ class _AppTextFieldState extends State<AppTextField> {
                       _obscureText
                           ? Icons.visibility_outlined
                           : Icons.visibility_off_outlined,
-                      color: AppColors.textMuted,
+                      color: palette.textMuted,
                       size: 20,
                     ),
                     tooltip: _obscureText ? 'Show password' : 'Hide password',

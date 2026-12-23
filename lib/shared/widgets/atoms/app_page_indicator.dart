@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
+import '../../../core/theme/convo_palette.dart';
 
 class AppPageIndicator extends StatelessWidget {
   const AppPageIndicator({
@@ -15,6 +15,8 @@ class AppPageIndicator extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
+
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: List.generate(count, (index) {
@@ -28,9 +30,7 @@ class AppPageIndicator extends StatelessWidget {
           width: isActive ? 24 : 14,
           height: 5,
           decoration: BoxDecoration(
-            color: isActive
-                ? AppColors.indicatorActive
-                : AppColors.indicatorInactive,
+            color: isActive ? palette.primary : palette.cardBorder,
             borderRadius: BorderRadius.circular(100),
           ),
         );

@@ -2,7 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
-import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/convo_palette.dart';
 
 class AppAvatar extends StatelessWidget {
   const AppAvatar({
@@ -26,6 +26,7 @@ class AppAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     final hasBytes = imageBytes != null && imageBytes!.isNotEmpty;
     final hasImage = imageUrl != null && imageUrl!.trim().isNotEmpty;
 
@@ -47,9 +48,9 @@ class AppAvatar extends StatelessWidget {
     Widget circle = Container(
       width: size,
       height: size,
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: AppColors.avatarPlaceholder,
+        color: palette.searchFill,
       ),
       clipBehavior: Clip.antiAlias,
       child: imageWidget,

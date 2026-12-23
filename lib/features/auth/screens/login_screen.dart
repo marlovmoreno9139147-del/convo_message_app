@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../../core/theme/convo_palette.dart';
 import '../../../shared/utils/app_snackbar.dart';
 import '../../../shared/widgets/atoms/app_brand_mark.dart';
 import '../../../shared/widgets/atoms/app_divider_label.dart';
@@ -73,27 +74,67 @@ class _LoginScreenState extends State<LoginScreen> {
     final controller = TextEditingController();
     final email = await showDialog<String>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: AppColors.inputFill,
-        title: const Text('Reset password'),
-        content: TextField(
-          controller: controller,
-          keyboardType: TextInputType.emailAddress,
-          style: AppTextStyles.inputText,
-          decoration: const InputDecoration(hintText: 'you@example.com'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancel'),
+      builder: (dialogContext) {
+        final palette = dialogContext.palette;
+
+        return AlertDialog(
+          backgroundColor: palette.cardBg,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
+            side: BorderSide(color: palette.cardBorder),
           ),
-          TextButton(
-            onPressed: () =>
-                Navigator.pop(dialogContext, controller.text.trim()),
-            child: const Text('Send Link'),
+          title: Text(
+            'Reset password',
+            style: AppTextStyles.settingsTitle.copyWith(
+              color: palette.textPrimary,
+            ),
           ),
-        ],
-      ),
+          content: TextField(
+            controller: controller,
+            keyboardType: TextInputType.emailAddress,
+            cursorColor: palette.primary,
+            style: AppTextStyles.inputText.copyWith(color: palette.textPrimary),
+            decoration: InputDecoration(
+              hintText: 'you@example.com',
+              hintStyle: AppTextStyles.inputText.copyWith(
+                color: palette.textMuted,
+              ),
+              filled: true,
+              fillColor: palette.inputFill,
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(AppSpacing.inputRadius),
+                borderSide: BorderSide(color: palette.cardBorder),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(AppSpacing.inputRadius),
+                borderSide: BorderSide(color: palette.primary),
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: Text(
+                'Cancel',
+                style: AppTextStyles.toggleLabel.copyWith(
+                  color: palette.textSecondary,
+                ),
+              ),
+            ),
+            TextButton(
+              onPressed: () =>
+                  Navigator.pop(dialogContext, controller.text.trim()),
+              child: Text(
+                'Send Link',
+                style: AppTextStyles.toggleLabel.copyWith(
+                  color: palette.link,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        );
+      },
     );
     controller.dispose();
 
@@ -115,8 +156,10 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
+
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: palette.background,
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -140,13 +183,17 @@ class _LoginScreenState extends State<LoginScreen> {
                   Text(
                     'Welcome Back!',
                     textAlign: TextAlign.center,
-                    style: AppTextStyles.headingLarge,
+                    style: AppTextStyles.headingLarge.copyWith(
+                      color: palette.textPrimary,
+                    ),
                   ),
                   const SizedBox(height: AppSpacing.sm),
                   Text(
                     'Login to continue your conversations',
                     textAlign: TextAlign.center,
-                    style: AppTextStyles.bodyLarge,
+                    style: AppTextStyles.bodyLarge.copyWith(
+                      color: palette.textSecondary,
+                    ),
                   ),
                   const SizedBox(height: 40),
                   LoginForm(
@@ -175,10 +222,10 @@ class _LoginScreenState extends State<LoginScreen> {
                           icon: const Icon(
                             Icons.facebook,
                             size: 22,
-                            color: AppColors.textPrimary,
+                            color: Colors.white,
                           ),
                           backgroundColor: AppColors.facebookBg,
-                          foregroundColor: AppColors.textPrimary,
+                          foregroundColor: Colors.white,
                           onPressed: _isLoading ? null : _handleFacebookSignIn,
                         ),
                       ),

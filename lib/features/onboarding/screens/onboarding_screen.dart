@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
+import '../../../core/theme/convo_palette.dart';
 import '../../../shared/widgets/atoms/app_page_indicator.dart';
 import '../../../shared/widgets/atoms/app_primary_button.dart';
+import '../../auth/screens/login_screen.dart';
 import '../data/onboarding_data.dart';
 import '../widgets/onboarding_header.dart';
 import '../widgets/onboarding_slide.dart';
-import '../../auth/screens/login_screen.dart';
 
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key});
@@ -50,10 +50,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     final currentItem = onboardingItems[_currentIndex];
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: palette.background,
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(

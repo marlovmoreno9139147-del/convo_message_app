@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../../core/theme/convo_palette.dart';
 
 class AuthFooterLink extends StatelessWidget {
   const AuthFooterLink({
@@ -17,12 +18,17 @@ class AuthFooterLink extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
+
     return Wrap(
       alignment: WrapAlignment.center,
       crossAxisAlignment: WrapCrossAlignment.center,
       spacing: AppSpacing.xs,
       children: [
-        Text(prompt, style: AppTextStyles.caption),
+        Text(
+          prompt,
+          style: AppTextStyles.caption.copyWith(color: palette.textSecondary),
+        ),
         TextButton(
           onPressed: onTap,
           style: TextButton.styleFrom(
@@ -30,7 +36,10 @@ class AuthFooterLink extends StatelessWidget {
             minimumSize: Size.zero,
             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           ),
-          child: Text(actionLabel, style: AppTextStyles.captionLink),
+          child: Text(
+            actionLabel,
+            style: AppTextStyles.captionLink.copyWith(color: palette.link),
+          ),
         ),
       ],
     );

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
+import '../../../core/theme/convo_palette.dart';
 import '../../../shared/widgets/atoms/app_primary_button.dart';
 import '../../../shared/widgets/atoms/app_text_field.dart';
 import '../../../shared/widgets/atoms/app_underlined_text_button.dart';
@@ -42,6 +42,8 @@ class _LoginFormState extends State<LoginForm> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
+
     return Form(
       key: _formKey,
       child: Column(
@@ -83,7 +85,7 @@ class _LoginFormState extends State<LoginForm> {
             alignment: Alignment.centerRight,
             child: AppUnderlinedTextButton(
               label: 'Forgot password?',
-              color: AppColors.link,
+              color: palette.link,
               fontSize: 13,
               onPressed: widget.onForgotPassword,
             ),
