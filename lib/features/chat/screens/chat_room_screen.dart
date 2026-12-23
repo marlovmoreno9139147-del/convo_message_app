@@ -17,6 +17,7 @@ import '../widgets/chat_message_bubble.dart';
 import '../widgets/chat_notice_banner.dart';
 import '../widgets/chat_room_app_bar.dart';
 import '../widgets/message_request_notice.dart';
+import '../models/chat_preference.dart';
 
 class ChatRoomScreen extends StatefulWidget {
   const ChatRoomScreen({super.key, required this.peer, this.initialChatId});
@@ -38,6 +39,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
   late final Stream<bool> _isBlockedStream;
   Stream<ChatThread?>? _chatThreadStream;
   Stream<List<ChatMessage>>? _messagesStream;
+  Stream<ChatPreference>? _chatPrefStream;
 
   String? _currentUid;
   String? _chatId;
@@ -84,6 +86,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
       _chatId = chatId;
       _chatThreadStream = _chatService.streamChatThread(chatId);
       _messagesStream = _chatService.streamMessages(chatId);
+      _chatPrefStream = _chatService.streamChatPreference(chatId);
       _isInitializing = false;
       _initError = null;
     });
@@ -271,7 +274,14 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
     }
   }
 
-  Widget _buildEmptyState(UserProfile peer, ConvoPalette palette) {
+  Widget _buildEmptyState(
+    UserProfile peer,
+    ChatThread? thread,
+    ConvoPalette palette,
+  ) {
+    final isFirstRequest =
+        thread == null || thread.requestStatus == ChatRequestStatus.none;
+
     return Center(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
@@ -298,7 +308,9 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
             ],
             const SizedBox(height: AppSpacing.s12),
             Text(
-              'Say hi to send a message request.',
+              isFirstRequest
+                  ? 'Say hi to send a message request.'
+                  : 'Say hi to start your conversation.',
               textAlign: TextAlign.center,
               style: AppTextStyles.emptySubtitle.copyWith(
                 color: palette.textMuted,
@@ -310,7 +322,11 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
     );
   }
 
-  Widget _buildMessagesArea(UserProfile peer, ConvoPalette palette) {
+  Widget _buildMessagesArea(
+    UserProfile peer,
+    ChatThread? thread,
+    ConvoPalette palette,
+  ) {
     if (_isInitializing) {
       return Center(child: CircularProgressIndicator(color: palette.primary));
     }
@@ -355,73 +371,98 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
       );
     }
 
-    return StreamBuilder<List<ChatMessage>>(
-      stream: _messagesStream,
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting &&
-            !snapshot.hasData) {
+    return StreamBuilder<ChatPreference>(
+      stream: _chatPrefStream,
+      builder: (context, prefSnapshot) {
+        if (prefSnapshot.connectionState == ConnectionState.waiting &&
+            !prefSnapshot.hasData) {
           return Center(
             child: CircularProgressIndicator(color: palette.primary),
           );
         }
 
-        if (snapshot.hasError) {
-          return Center(
-            child: Text(
-              'Unable to load messages right now.',
-              style: AppTextStyles.emptySubtitle.copyWith(
-                color: palette.textMuted,
-              ),
-            ),
+        if (prefSnapshot.hasError) {
+          debugPrint(
+            'ChatRoom chatPreferences stream error: ${prefSnapshot.error}',
           );
         }
+        final preference = prefSnapshot.data ?? ChatPreference.empty;
 
-        final messages = snapshot.data ?? const <ChatMessage>[];
-        if (messages.isEmpty) {
-          return _buildEmptyState(peer, palette);
-        }
+        return StreamBuilder<List<ChatMessage>>(
+          stream: _messagesStream,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting &&
+                !snapshot.hasData) {
+              return Center(
+                child: CircularProgressIndicator(color: palette.primary),
+              );
+            }
 
-        _markIncomingReadIfNeeded(messages);
+            if (snapshot.hasError) {
+              return Center(
+                child: Text(
+                  'Unable to load messages right now.',
+                  style: AppTextStyles.emptySubtitle.copyWith(
+                    color: palette.textMuted,
+                  ),
+                ),
+              );
+            }
 
-        return ListView.builder(
-          controller: _scrollController,
-          reverse: true,
-          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
-          itemCount: messages.length,
-          itemBuilder: (context, index) {
-            final msg = messages[index];
-            final older = index + 1 < messages.length
-                ? messages[index + 1]
-                : null;
-            final newer = index - 1 >= 0 ? messages[index - 1] : null;
+            final allMessages = snapshot.data ?? const <ChatMessage>[];
+            final messages = allMessages
+                .where((msg) => preference.isMessageVisible(msg.createdAt))
+                .toList();
 
-            final showDateHeader =
-                older == null ||
-                !isSameCalendarDay(older.createdAt, msg.createdAt);
-            final isFirstInGroup =
-                showDateHeader || older.senderId != msg.senderId;
-            final isLastInGroup =
-                newer == null ||
-                !isSameCalendarDay(newer.createdAt, msg.createdAt) ||
-                newer.senderId != msg.senderId;
+            if (messages.isEmpty) {
+              return _buildEmptyState(peer, thread, palette);
+            }
 
-            final bubble = ChatMessageBubble(
-              key: ValueKey(msg.id),
-              message: msg,
-              isMine: msg.senderId == _currentUid,
-              isFirstInGroup: isFirstInGroup,
-              isLastInGroup: isLastInGroup,
-            );
+            _markIncomingReadIfNeeded(messages);
 
-            if (!showDateHeader) return bubble;
+            return ListView.builder(
+              controller: _scrollController,
+              reverse: true,
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
+              itemCount: messages.length,
+              itemBuilder: (context, index) {
+                final msg = messages[index];
+                final older = index + 1 < messages.length
+                    ? messages[index + 1]
+                    : null;
+                final newer = index - 1 >= 0 ? messages[index - 1] : null;
 
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                ChatDateSeparator(label: formatChatDateLabel(msg.createdAt)),
-                bubble,
-              ],
+                final showDateHeader =
+                    older == null ||
+                    !isSameCalendarDay(older.createdAt, msg.createdAt);
+                final isFirstInGroup =
+                    showDateHeader || older.senderId != msg.senderId;
+                final isLastInGroup =
+                    newer == null ||
+                    !isSameCalendarDay(newer.createdAt, msg.createdAt) ||
+                    newer.senderId != msg.senderId;
+
+                final bubble = ChatMessageBubble(
+                  key: ValueKey(msg.id),
+                  message: msg,
+                  isMine: msg.senderId == _currentUid,
+                  isFirstInGroup: isFirstInGroup,
+                  isLastInGroup: isLastInGroup,
+                );
+
+                if (!showDateHeader) return bubble;
+
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    ChatDateSeparator(
+                      label: formatChatDateLabel(msg.createdAt),
+                    ),
+                    bubble,
+                  ],
+                );
+              },
             );
           },
         );
@@ -524,14 +565,15 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
                   backgroundColor: palette.background,
                   body: Column(
                     children: [
-                      ChatRoomAppBar(peer: peer),
+                      ChatRoomAppBar(
+                        peer: peer,
+                        onInfoPressed: () {
+                          // TODO: Navigate to full-frame ChatInfoScreen.
+                          debugPrint('Chat info tapped for ${peer.uid}');
+                        },
+                      ),
                       Expanded(
-                        child: Center(
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 480),
-                            child: _buildMessagesArea(peer, palette),
-                          ),
-                        ),
+                        child: _buildMessagesArea(peer, thread, palette),
                       ),
                       AnimatedSwitcher(
                         duration: const Duration(milliseconds: 240),

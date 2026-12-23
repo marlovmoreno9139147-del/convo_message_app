@@ -159,92 +159,106 @@ class ChatService {
     });
   }
 
-Future<void> setChatPinned({
-  required String chatId,
-  required bool isPinned,
-}) async {
-  final currentUid = _auth.currentUser?.uid;
-  if (currentUid == null) {
-    throw const ChatFailure('Please sign in to pin conversations.');
+  /// Streams the signed-in user's private preference doc for a single chat so
+  /// `ChatRoomScreen` can hide messages sent before `hiddenAt`.
+  Stream<ChatPreference> streamChatPreference(String chatId) {
+    final currentUid = _auth.currentUser?.uid;
+    if (currentUid == null) {
+      return Stream.value(ChatPreference.empty);
+    }
+
+    return _chatPrefs(currentUid).doc(chatId).snapshots().map((doc) {
+      if (!doc.exists) return ChatPreference.empty;
+      return ChatPreference.fromFirestore(doc);
+    });
   }
 
-  try {
-    await _chatPrefs(currentUid).doc(chatId).set({
-      'isPinned': isPinned,
-      'updatedAt': FieldValue.serverTimestamp(),
-    }, SetOptions(merge: true));
-  } on FirebaseException catch (e) {
-    throw ChatFailure(_mapFirebaseError(e));
-  }
-}
+  Future<void> setChatPinned({
+    required String chatId,
+    required bool isPinned,
+  }) async {
+    final currentUid = _auth.currentUser?.uid;
+    if (currentUid == null) {
+      throw const ChatFailure('Please sign in to pin conversations.');
+    }
 
-Future<void> setChatMuted({
-  required String chatId,
-  required bool isMuted,
-}) async {
-  final currentUid = _auth.currentUser?.uid;
-  if (currentUid == null) {
-    throw const ChatFailure('Please sign in to mute conversations.');
-  }
-
-  try {
-    await _chatPrefs(currentUid).doc(chatId).set({
-      'isMuted': isMuted,
-      'updatedAt': FieldValue.serverTimestamp(),
-    }, SetOptions(merge: true));
-  } on FirebaseException catch (e) {
-    throw ChatFailure(_mapFirebaseError(e));
-  }
-}
-
-Future<void> setChatMarkedUnread({
-  required String chatId,
-  required bool isMarkedUnread,
-}) async {
-  final currentUid = _auth.currentUser?.uid;
-  if (currentUid == null) {
-    throw const ChatFailure('Please sign in to update this conversation.');
-  }
-
-  try {
-    if (isMarkedUnread) {
+    try {
       await _chatPrefs(currentUid).doc(chatId).set({
-        'isMarkedUnread': true,
+        'isPinned': isPinned,
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
-    } else {
-      await markChatRead(chatId);
+    } on FirebaseException catch (e) {
+      throw ChatFailure(_mapFirebaseError(e));
     }
-  } on FirebaseException catch (e) {
-    throw ChatFailure(_mapFirebaseError(e));
-  }
-}
-
-/// Hides [chatId] for the signed-in user only. The chat automatically
-/// reappears if a newer message arrives later.
-Future<void> hideChatForMe(String chatId) async {
-  final currentUid = _auth.currentUser?.uid;
-  if (currentUid == null) {
-    throw const ChatFailure('Please sign in to delete conversations.');
   }
 
-  try {
-    await _chatPrefs(currentUid).doc(chatId).set({
-      'hiddenAt': FieldValue.serverTimestamp(),
-      'isPinned': false,
-      'isMarkedUnread': false,
-      'updatedAt': FieldValue.serverTimestamp(),
-    }, SetOptions(merge: true));
-  } on FirebaseException catch (e) {
-    throw ChatFailure(_mapFirebaseError(e));
+  Future<void> setChatMuted({
+    required String chatId,
+    required bool isMuted,
+  }) async {
+    final currentUid = _auth.currentUser?.uid;
+    if (currentUid == null) {
+      throw const ChatFailure('Please sign in to mute conversations.');
+    }
+
+    try {
+      await _chatPrefs(currentUid).doc(chatId).set({
+        'isMuted': isMuted,
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+    } on FirebaseException catch (e) {
+      throw ChatFailure(_mapFirebaseError(e));
+    }
   }
 
-  try {
-    await _chats.doc(chatId).update({'unreadCounts.$currentUid': 0});
-  } catch (e) {
-    debugPrint('Unread reset on hideChatForMe skipped: $e');
+  Future<void> setChatMarkedUnread({
+    required String chatId,
+    required bool isMarkedUnread,
+  }) async {
+    final currentUid = _auth.currentUser?.uid;
+    if (currentUid == null) {
+      throw const ChatFailure('Please sign in to update this conversation.');
+    }
+
+    try {
+      if (isMarkedUnread) {
+        await _chatPrefs(currentUid).doc(chatId).set({
+          'isMarkedUnread': true,
+          'updatedAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true));
+      } else {
+        await markChatRead(chatId);
+      }
+    } on FirebaseException catch (e) {
+      throw ChatFailure(_mapFirebaseError(e));
+    }
   }
-}
+
+  /// Hides [chatId] for the signed-in user only. The chat automatically
+  /// reappears if a newer message arrives later.
+  Future<void> hideChatForMe(String chatId) async {
+    final currentUid = _auth.currentUser?.uid;
+    if (currentUid == null) {
+      throw const ChatFailure('Please sign in to delete conversations.');
+    }
+
+    try {
+      await _chatPrefs(currentUid).doc(chatId).set({
+        'hiddenAt': FieldValue.serverTimestamp(),
+        'isPinned': false,
+        'isMarkedUnread': false,
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+    } on FirebaseException catch (e) {
+      throw ChatFailure(_mapFirebaseError(e));
+    }
+
+    try {
+      await _chats.doc(chatId).update({'unreadCounts.$currentUid': 0});
+    } catch (e) {
+      debugPrint('Unread reset on hideChatForMe skipped: $e');
+    }
+  }
 
   /// Fetches a peer's full [UserProfile] when opening a chat row whose live
   /// stream hasn't emitted yet.

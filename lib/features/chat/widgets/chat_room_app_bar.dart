@@ -13,12 +13,16 @@ class ChatRoomAppBar extends StatelessWidget {
     required this.peer,
     this.onBack,
     this.onHeaderTap,
+    this.onInfoPressed,
+    this.showInfoButton = true,
     this.trailing,
   });
 
   final UserProfile peer;
   final VoidCallback? onBack;
   final VoidCallback? onHeaderTap;
+  final VoidCallback? onInfoPressed;
+  final bool showInfoButton;
   final Widget? trailing;
 
   @override
@@ -28,6 +32,7 @@ class ChatRoomAppBar extends StatelessWidget {
     final subtitle = showOnline
         ? 'Active now'
         : (peer.username.trim().isNotEmpty ? peer.handle : 'Convo user');
+    final trailingWidget = trailing;
 
     return Container(
       decoration: BoxDecoration(
@@ -121,11 +126,56 @@ class ChatRoomAppBar extends StatelessWidget {
                         ),
                       ),
                     ),
-                    ?trailing,
+                    if (trailingWidget != null)
+                      trailingWidget
+                    else if (showInfoButton) ...[
+                      const SizedBox(width: AppSpacing.xs),
+                      Padding(
+                        padding: const EdgeInsets.only(right: AppSpacing.xs),
+                        child: ChatInfoButton(onPressed: onInfoPressed),
+                      ),
+                    ],
                   ],
                 ),
               ),
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class ChatInfoButton extends StatelessWidget {
+  const ChatInfoButton({super.key, this.onPressed});
+
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    final isDark = context.isDarkMode;
+
+    final fillColor = isDark
+        ? Colors.white.withValues(alpha: 0.12)
+        : palette.searchFill;
+    final iconColor = isDark
+        ? Colors.white.withValues(alpha: 0.78)
+        : palette.textSecondary;
+
+    return Tooltip(
+      message: 'Chat info',
+      child: Material(
+        color: fillColor,
+        shape: const CircleBorder(),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onPressed,
+          child: SizedBox(
+            width: 38,
+            height: 38,
+            child: Icon(Icons.more_horiz_rounded, size: 22, color: iconColor),
           ),
         ),
       ),

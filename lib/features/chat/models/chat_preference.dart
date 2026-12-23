@@ -27,6 +27,16 @@ class ChatPreference {
     return !activity.isAfter(hidden);
   }
 
+  /// Returns `false` for messages sent on or before [hiddenAt] so reopening a
+  /// deleted chat starts fresh for this user. Pending outgoing messages
+  /// (`createdAt == null`) always stay visible.
+  bool isMessageVisible(DateTime? messageCreatedAt) {
+    final hidden = hiddenAt;
+    if (hidden == null) return true;
+    if (messageCreatedAt == null) return true;
+    return messageCreatedAt.isAfter(hidden);
+  }
+
   factory ChatPreference.fromFirestore(
     DocumentSnapshot<Map<String, dynamic>> doc,
   ) {
