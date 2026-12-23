@@ -195,100 +195,105 @@ class _ProfileScreenState extends State<ProfileScreen> {
               child: Center(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 480),
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(
-                      AppSpacing.lg,
-                      AppSpacing.xl,
-                      AppSpacing.lg,
-                      AppSpacing.lg,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        StreamBuilder<UserProfile?>(
-                          stream: _profileStream,
-                          builder: (context, snapshot) {
-                            final profile = snapshot.data;
-                            if (profile != null) {
-                              _latestProfile = profile;
-                            }
-                            final displayName =
-                                profile?.displayName ??
-                                _resolveDisplayName(_currentUser);
-                            final handle =
-                                (profile != null && profile.username.isNotEmpty)
-                                ? profile.handle
-                                : _resolveHandle(_currentUser);
-                            final photoUrl = profile != null
-                                ? (profile.hasPhoto ? profile.photoUrl : null)
-                                : _currentUser?.photoURL;
+                  child: ScrollConfiguration(
+                    behavior: ScrollConfiguration.of(context)
+                        .copyWith(overscroll: false),
+                    child: SingleChildScrollView(
+                      physics: const ClampingScrollPhysics(),
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpacing.lg,
+                        AppSpacing.xl,
+                        AppSpacing.lg,
+                        AppSpacing.lg,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          StreamBuilder<UserProfile?>(
+                            stream: _profileStream,
+                            builder: (context, snapshot) {
+                              final profile = snapshot.data;
+                              if (profile != null) {
+                                _latestProfile = profile;
+                              }
+                              final displayName =
+                                  profile?.displayName ??
+                                  _resolveDisplayName(_currentUser);
+                              final handle =
+                                  (profile != null &&
+                                      profile.username.isNotEmpty)
+                                  ? profile.handle
+                                  : _resolveHandle(_currentUser);
+                              final photoUrl = profile != null
+                                  ? (profile.hasPhoto ? profile.photoUrl : null)
+                                  : _currentUser?.photoURL;
 
-                            return ProfileHeader(
-                              displayName: displayName,
-                              handle: handle,
-                              photoUrl: photoUrl,
-                              onChangePhoto: _handleChangePhoto,
-                            );
-                          },
-                        ),
-                        const SizedBox(height: AppSpacing.xl),
-                        ProfileSectionCard(
-                          title: 'Account',
-                          children: [
-                            ProfileSettingsTile(
-                              title: 'Edit profile',
-                              subtitle: 'Name, username, and photo',
-                              onTap: _handleEditProfile,
-                            ),
-                            ProfileSettingsTile(
-                              title: 'Password & security',
-                              subtitle: 'Password and sign-in settings',
-                              onTap: _handlePasswordAndSecurity,
-                            ),
-                            ProfileSettingsTile(
-                              title: 'Privacy',
-                              subtitle: 'Profile visibility and permissions',
-                              onTap: _handlePrivacy,
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: AppSpacing.lg),
-                        ProfileSectionCard(
-                          title: 'Preferences & Support',
-                          children: [
-                            ProfileSettingsTile(
-                              title: 'Notifications',
-                              subtitle: 'Choose which alerts you receive',
-                              onTap: _handleNotifications,
-                            ),
-                            ProfileSettingsTile(
-                              title: 'Appearance',
-                              subtitle: 'Choose your theme',
-                              trailing: ListenableBuilder(
-                                listenable: ThemeController.instance,
-                                builder: (_, _) => AppSegmentedToggle(
-                                  options: const ['Light', 'Dark'],
-                                  selectedIndex: ThemeController.instance.isDark
-                                      ? 1
-                                      : 0,
-                                  onChanged: _handleThemeChanged,
+                              return ProfileHeader(
+                                displayName: displayName,
+                                handle: handle,
+                                photoUrl: photoUrl,
+                                onChangePhoto: _handleChangePhoto,
+                              );
+                            },
+                          ),
+                          const SizedBox(height: AppSpacing.xl),
+                          ProfileSectionCard(
+                            title: 'Account',
+                            children: [
+                              ProfileSettingsTile(
+                                title: 'Edit profile',
+                                subtitle: 'Name, username, and photo',
+                                onTap: _handleEditProfile,
+                              ),
+                              ProfileSettingsTile(
+                                title: 'Password & security',
+                                subtitle: 'Password and sign-in settings',
+                                onTap: _handlePasswordAndSecurity,
+                              ),
+                              ProfileSettingsTile(
+                                title: 'Privacy',
+                                subtitle: 'Profile visibility and permissions',
+                                onTap: _handlePrivacy,
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: AppSpacing.lg),
+                          ProfileSectionCard(
+                            title: 'Preferences & Support',
+                            children: [
+                              ProfileSettingsTile(
+                                title: 'Notifications',
+                                subtitle: 'Choose which alerts you receive',
+                                onTap: _handleNotifications,
+                              ),
+                              ProfileSettingsTile(
+                                title: 'Appearance',
+                                subtitle: 'Choose your theme',
+                                trailing: ListenableBuilder(
+                                  listenable: ThemeController.instance,
+                                  builder: (_, _) => AppSegmentedToggle(
+                                    options: const ['Light', 'Dark'],
+                                    selectedIndex:
+                                        ThemeController.instance.isDark ? 1 : 0,
+                                    onChanged: _handleThemeChanged,
+                                  ),
                                 ),
                               ),
-                            ),
-                            ProfileSettingsTile(
-                              title: 'Help & support',
-                              subtitle: 'Get help with your account',
-                              onTap: _handleHelpAndSupport,
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: AppSpacing.lg),
-                        AppOutlinedDangerButton(
-                          label: 'Log out',
-                          isLoading: _isLoggingOut,
-                          onPressed: _handleLogout,
-                        ),
-                      ],
+                              ProfileSettingsTile(
+                                title: 'Help & support',
+                                subtitle: 'Get help with your account',
+                                onTap: _handleHelpAndSupport,
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: AppSpacing.lg),
+                          AppOutlinedDangerButton(
+                            label: 'Log out',
+                            isLoading: _isLoggingOut,
+                            onPressed: _handleLogout,
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),

@@ -9,14 +9,21 @@ class AppCircleFab extends StatelessWidget {
     required this.icon,
     required this.onPressed,
     this.tooltip,
+    this.iconTurns,
   });
 
   final IconData icon;
   final VoidCallback onPressed;
   final String? tooltip;
+  final Animation<double>? iconTurns;
 
   @override
   Widget build(BuildContext context) {
+    Widget iconWidget = Icon(icon, size: 30, color: Colors.white);
+    if (iconTurns != null) {
+      iconWidget = RotationTransition(turns: iconTurns!, child: iconWidget);
+    }
+
     return SizedBox(
       width: AppSpacing.fabSize,
       height: AppSpacing.fabSize,
@@ -29,7 +36,7 @@ class AppCircleFab extends StatelessWidget {
           customBorder: const CircleBorder(),
           child: Tooltip(
             message: tooltip ?? '',
-            child: Center(child: Icon(icon, size: 30, color: Colors.white)),
+            child: Center(child: iconWidget),
           ),
         ),
       ),
