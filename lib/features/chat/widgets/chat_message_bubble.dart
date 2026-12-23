@@ -13,8 +13,12 @@ class ChatMessageBubble extends StatefulWidget {
     required this.isMine,
     required this.isFirstInGroup,
     required this.isLastInGroup,
+    this.accentColor,
+    this.bubbleGradient,
   });
 
+  final Color? accentColor;
+  final Gradient? bubbleGradient;
   final ChatMessage message;
   final bool isMine;
   final bool isFirstInGroup;
@@ -75,7 +79,12 @@ class _ChatMessageBubbleState extends State<ChatMessageBubble> {
               constraints: BoxConstraints(maxWidth: maxWidth),
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  color: widget.isMine ? palette.primary : palette.cardBg,
+                  color: widget.isMine
+                      ? (widget.bubbleGradient == null
+                            ? (widget.accentColor ?? palette.primary)
+                            : null)
+                      : palette.cardBg,
+                  gradient: widget.isMine ? widget.bubbleGradient : null,
                   borderRadius: _bubbleRadius(),
                   border: widget.isMine
                       ? null

@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -9,6 +10,9 @@ import '../../../shared/widgets/atoms/app_primary_button.dart';
 import '../../../shared/widgets/atoms/app_segmented_toggle.dart';
 import '../../../shared/widgets/atoms/app_top_bar.dart';
 import '../../auth/services/auth_service.dart';
+import '../../chat/screens/chat_room_screen.dart';
+import '../../friends/models/friend_request.dart';
+import '../../friends/services/friends_service.dart';
 import '../models/user_profile.dart';
 import '../services/profile_service.dart';
 import '../utils/qr_payload.dart';
@@ -16,7 +20,6 @@ import '../widgets/my_qr_card.dart';
 import '../widgets/qr_scanner_view.dart';
 import '../widgets/scanned_profile_sheet.dart';
 import 'privacy_screen.dart';
-import '../../chat/screens/chat_room_screen.dart';
 
 class QrCodeScreen extends StatefulWidget {
   const QrCodeScreen({
@@ -37,6 +40,7 @@ class QrCodeScreen extends StatefulWidget {
 class _QrCodeScreenState extends State<QrCodeScreen> {
   final AuthService _authService = AuthService();
   final ProfileService _profileService = ProfileService();
+  final FriendsService _friendsService = FriendsService();
 
   Stream<UserProfile?>? _profileStream;
   late int _selectedTab = widget.initialTabIndex.clamp(0, 1);
@@ -152,6 +156,65 @@ class _QrCodeScreenState extends State<QrCodeScreen> {
     }
   }
 
+  Future<({FriendRequest? request, String? status})> _fetchRequestForPair({
+    required String currentUid,
+    required String targetUid,
+    required bool isOutgoing,
+  }) async {
+    final snap = await FirebaseFirestore.instance
+        .collection('friend_requests')
+        .where('fromUid', isEqualTo: isOutgoing ? currentUid : targetUid)
+        .where('toUid', isEqualTo: isOutgoing ? targetUid : currentUid)
+        .limit(1)
+        .get();
+    if (snap.docs.isEmpty) return (request: null, status: null);
+    final doc = snap.docs.first;
+    return (
+      request: FriendRequest.fromDoc(doc),
+      status: doc.data()['status'] as String?,
+    );
+  }
+
+  Future<ScannedFriendStatus> _loadInitialFriendStatus({
+    required String currentUid,
+    required String targetUid,
+  }) async {
+    final firestore = FirebaseFirestore.instance;
+    final friendRef = firestore
+        .collection('users')
+        .doc(currentUid)
+        .collection('friends')
+        .doc(targetUid);
+    final reqRef = firestore
+        .collection('friend_requests')
+        .doc(FriendsService.pairIdFor(currentUid, targetUid));
+
+    try {
+      final snapshots = await Future.wait([friendRef.get(), reqRef.get()]);
+      final friendDoc = snapshots[0];
+      final reqDoc = snapshots[1];
+
+      if (friendDoc.exists) {
+        return ScannedFriendStatus.friends;
+      }
+      if (reqDoc.exists) {
+        final data = reqDoc.data();
+        final reqStatus = data?['status'] as String?;
+        if (reqStatus == 'accepted') {
+          return ScannedFriendStatus.friends;
+        }
+        if (reqStatus == 'pending') {
+          return data?['fromUid'] == currentUid
+              ? ScannedFriendStatus.outgoingPending
+              : ScannedFriendStatus.incomingPending;
+        }
+      }
+    } on FirebaseException catch (e) {
+      debugPrint('QR friend status check failed: ${e.message}');
+    }
+    return ScannedFriendStatus.none;
+  }
+
   Future<void> _handleCodeScanned(String rawValue) async {
     final token = QrPayload.parseToken(rawValue);
     if (token == null) {
@@ -170,8 +233,14 @@ class _QrCodeScreenState extends State<QrCodeScreen> {
         return;
       }
 
+      final currentUid = _authService.currentUser?.uid;
+      if (currentUid == null) {
+        AppSnackBar.showError(context, 'Sign in to scan QR codes.');
+        return;
+      }
+
       final (targetUid, targetProfile) = result;
-      if (targetUid == _authService.currentUser?.uid) {
+      if (targetUid == currentUid) {
         AppSnackBar.showError(context, "That's your own QR code.");
         return;
       }
@@ -184,20 +253,91 @@ class _QrCodeScreenState extends State<QrCodeScreen> {
         return;
       }
 
+      final initialFriendStatus = await _loadInitialFriendStatus(
+        currentUid: currentUid,
+        targetUid: targetUid,
+      );
+      if (!mounted) return;
+
       await ScannedProfileSheet.show(
         context,
         targetUid: targetUid,
         profile: targetProfile,
+        initialFriendStatus: initialFriendStatus,
+        onAddFriendTap: () async {
+          try {
+            await _friendsService.sendFriendRequest(targetProfile);
+            return (status: ScannedFriendStatus.outgoingPending, error: null);
+          } on FriendsFailure catch (e) {
+            return (status: null, error: e.message);
+          } catch (_) {
+            return (status: null, error: 'Could not send friend request.');
+          }
+        },
+        onAcceptRequestTap: () async {
+          try {
+            final fetched = await _fetchRequestForPair(
+              currentUid: currentUid,
+              targetUid: targetUid,
+              isOutgoing: false,
+            );
+            if (fetched.request == null || fetched.status != 'pending') {
+              if (fetched.status == 'accepted') {
+                return (status: ScannedFriendStatus.friends, error: null);
+              }
+              return (
+                status: ScannedFriendStatus.none,
+                error: 'This friend request is no longer available.',
+              );
+            }
+            await _friendsService.acceptFriendRequest(fetched.request!);
+            return (status: ScannedFriendStatus.friends, error: null);
+          } on FriendsFailure catch (e) {
+            return (status: null, error: e.message);
+          } on FirebaseException catch (e) {
+            return (
+              status: null,
+              error: e.message ?? 'Could not accept friend request.',
+            );
+          } catch (_) {
+            return (status: null, error: 'Could not accept friend request.');
+          }
+        },
+        onCancelRequestTap: () async {
+          try {
+            final fetched = await _fetchRequestForPair(
+              currentUid: currentUid,
+              targetUid: targetUid,
+              isOutgoing: true,
+            );
+            if (fetched.request == null || fetched.status != 'pending') {
+              if (fetched.status == 'accepted') {
+                return (
+                  status: ScannedFriendStatus.friends,
+                  error: 'Request was already accepted.',
+                );
+              }
+              return (status: ScannedFriendStatus.none, error: null);
+            }
+            await _friendsService.cancelFriendRequest(fetched.request!);
+            return (status: ScannedFriendStatus.none, error: null);
+          } on FriendsFailure catch (e) {
+            return (status: null, error: e.message);
+          } on FirebaseException catch (e) {
+            return (
+              status: null,
+              error: e.message ?? 'Could not cancel friend request.',
+            );
+          } catch (_) {
+            return (status: null, error: 'Could not cancel friend request.');
+          }
+        },
         onMessageTap: () {
+          if (!mounted) return;
           Navigator.of(context).push(
             MaterialPageRoute<void>(
               builder: (_) => ChatRoomScreen(peer: targetProfile),
             ),
-          );
-          debugPrint('Start chat from QR scan with: $targetUid');
-          AppSnackBar.showSuccess(
-            context,
-            'Chat screen coming next for ${targetProfile.displayName}.',
           );
         },
       );

@@ -131,8 +131,14 @@ class _HomeChatTileState extends State<HomeChatTile> {
       stream: _peerProfileStream,
       builder: (context, snapshot) {
         final livePeer = snapshot.data;
+        final peerUid = thread.otherParticipantUid(currentUid);
+        final nickname = peerUid != null ? thread.nicknameFor(peerUid) : null;
+        final fallbackName = fallbackInfo?.displayName.trim() ?? '';
         final displayName =
-            livePeer?.displayName ?? fallbackInfo?.displayName ?? 'Convo User';
+            nickname ??
+            (livePeer?.displayName.trim().isNotEmpty == true
+                ? livePeer!.displayName
+                : (fallbackName.isNotEmpty ? fallbackName : 'Convo User'));
         final photoUrl = livePeer != null
             ? (livePeer.hasPhoto ? livePeer.photoUrl : null)
             : (fallbackInfo?.hasPhoto == true ? fallbackInfo!.photoUrl : null);

@@ -17,6 +17,7 @@ import '../../chat/models/chat_thread.dart';
 import '../../chat/screens/chat_room_screen.dart';
 import '../../chat/screens/new_chat_screen.dart';
 import '../../chat/services/chat_service.dart';
+import '../../friends/screens/friends_screen.dart';
 import '../../profile/models/user_profile.dart';
 import '../../profile/screens/profile_screen.dart';
 import '../../profile/screens/qr_code_screen.dart';
@@ -453,6 +454,7 @@ class _HomeScreenState extends State<HomeScreen>
 
   ChatFilter _selectedFilter = ChatFilter.all;
   int _selectedNavIndex = 0;
+  final Set<int> _loadedTabs = {0};
   String _searchQuery = '';
   bool _isCreateMenuOpen = false;
   String? _openingChatId;
@@ -586,6 +588,16 @@ class _HomeScreenState extends State<HomeScreen>
       ChatFilter.unread => "You're all caught up.",
       ChatFilter.groupChats => 'Tap + to create a group chat',
     };
+  }
+
+  void _selectNavTab(int index) {
+    _closeCreateMenu();
+    if (index == _selectedNavIndex) return;
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _selectedNavIndex = index;
+      _loadedTabs.add(index);
+    });
   }
 
   void _handleProfileTap() {
@@ -1114,7 +1126,9 @@ class _HomeScreenState extends State<HomeScreen>
                 return ListView(
                   keyboardDismissBehavior:
                       ScrollViewKeyboardDismissBehavior.onDrag,
-                  padding: const EdgeInsets.only(bottom: 100),
+                  padding: EdgeInsets.only(
+                    bottom: 100 + MediaQuery.viewInsetsOf(context).bottom,
+                  ),
                   children: [
                     if (requests.isNotEmpty) ...[
                       _buildSectionLabel(
@@ -1157,84 +1171,141 @@ class _HomeScreenState extends State<HomeScreen>
     );
   }
 
+  Widget _buildChatsTab(ConvoPalette palette) {
+    return StreamBuilder<UserProfile?>(
+      stream: _profileStream,
+      builder: (context, snapshot) {
+        final profile = snapshot.data;
+        final photoUrl = profile != null
+            ? (profile.hasPhoto ? profile.photoUrl : null)
+            : _currentUser?.photoURL;
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                AppSpacing.md,
+                AppSpacing.lg,
+                AppSpacing.md,
+              ),
+              child: HomeHeader(
+                profilePhotoUrl: photoUrl,
+                onProfileTap: _handleProfileTap,
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.lg,
+              ),
+              child: AppSearchBar(
+                controller: _searchController,
+                hintText: 'Search people',
+                trailingIcon: Icons.qr_code_scanner_rounded,
+                trailingTooltip: 'Scan QR code',
+                onChanged: (value) {
+                  setState(() => _searchQuery = value);
+                },
+                onTrailingTap: _handleQrScanTap,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            StoriesStrip(
+              currentUserPhotoUrl: photoUrl,
+              onlineUsers: _onlineUsers,
+              onCreateStory: _handleCreateStory,
+              onUserTap: (user) =>
+                  debugPrint('Online user tapped: ${user.uid}'),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            FilterChipsRow(
+              selectedFilter: _selectedFilter,
+              onFilterSelected: (filter) {
+                setState(() => _selectedFilter = filter);
+              },
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Expanded(child: _buildChatsArea(palette)),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildNotificationsPlaceholder(ConvoPalette palette) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 100),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.notifications_none_rounded,
+              size: 40,
+              color: palette.textMuted,
+            ),
+            const SizedBox(height: AppSpacing.s12),
+            Text(
+              'Notifications',
+              style: AppTextStyles.emptyTitle.copyWith(
+                color: palette.textPrimary,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              'Activity alerts will appear here soon.',
+              textAlign: TextAlign.center,
+              style: AppTextStyles.emptySubtitle.copyWith(
+                color: palette.textMuted,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     _ensureStreams();
     final palette = context.palette;
 
     return PopScope(
-      canPop: !_isCreateMenuOpen,
+      canPop: !_isCreateMenuOpen && _selectedNavIndex == 0,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && _isCreateMenuOpen) {
+        if (didPop) return;
+        if (_isCreateMenuOpen) {
           _closeCreateMenu();
+        } else if (_selectedNavIndex != 0) {
+          setState(() => _selectedNavIndex = 0);
         }
       },
       child: Scaffold(
         backgroundColor: palette.background,
+        resizeToAvoidBottomInset: false,
         body: SafeArea(
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 480),
               child: Stack(
                 children: [
-                  StreamBuilder<UserProfile?>(
-                    stream: _profileStream,
-                    builder: (context, snapshot) {
-                      final profile = snapshot.data;
-                      final photoUrl = profile != null
-                          ? (profile.hasPhoto ? profile.photoUrl : null)
-                          : _currentUser?.photoURL;
-
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(
-                              AppSpacing.lg,
-                              AppSpacing.md,
-                              AppSpacing.lg,
-                              AppSpacing.md,
-                            ),
-                            child: HomeHeader(
-                              profilePhotoUrl: photoUrl,
+                  IndexedStack(
+                    index: _selectedNavIndex,
+                    children: [
+                      _buildChatsTab(palette),
+                      _loadedTabs.contains(1)
+                          ? FriendsScreen(
                               onProfileTap: _handleProfileTap,
-                            ),
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: AppSpacing.lg,
-                            ),
-                            child: AppSearchBar(
-                              controller: _searchController,
-                              hintText: 'Search people',
-                              trailingIcon: Icons.qr_code_scanner_rounded,
-                              trailingTooltip: 'Scan QR code',
-                              onChanged: (value) {
-                                setState(() => _searchQuery = value);
-                              },
-                              onTrailingTap: _handleQrScanTap,
-                            ),
-                          ),
-                          const SizedBox(height: AppSpacing.lg),
-                          StoriesStrip(
-                            currentUserPhotoUrl: photoUrl,
-                            onlineUsers: _onlineUsers,
-                            onCreateStory: _handleCreateStory,
-                            onUserTap: (user) =>
-                                debugPrint('Online user tapped: ${user.uid}'),
-                          ),
-                          const SizedBox(height: AppSpacing.sm),
-                          FilterChipsRow(
-                            selectedFilter: _selectedFilter,
-                            onFilterSelected: (filter) {
-                              setState(() => _selectedFilter = filter);
-                            },
-                          ),
-                          const SizedBox(height: AppSpacing.sm),
-                          Expanded(child: _buildChatsArea(palette)),
-                        ],
-                      );
-                    },
+                              onQrTap: _handleQrScanTap,
+                              onAddStoryTap: _handleCreateStory,
+                              bottomNavigationClearance: 112,
+                            )
+                          : const SizedBox.shrink(),
+                      _loadedTabs.contains(2)
+                          ? _buildNotificationsPlaceholder(palette)
+                          : const SizedBox.shrink(),
+                    ],
                   ),
                   Positioned(
                     left: AppSpacing.md,
@@ -1242,14 +1313,11 @@ class _HomeScreenState extends State<HomeScreen>
                     bottom: AppSpacing.md,
                     child: HomeBottomBar(
                       selectedIndex: _selectedNavIndex,
-                      onTabSelected: (index) {
-                        setState(() => _selectedNavIndex = index);
-                        // TODO: Switch between Chats, Friends, and Notifications.
-                      },
+                      onTabSelected: _selectNavTab,
                       onAddPressed: _toggleCreateMenu,
                     ),
                   ),
-                  // Dim scrim covers both the chat list and HomeBottomBar.
+                  // Dim scrim covers both the active tab and HomeBottomBar.
                   Positioned.fill(
                     child: AnimatedBuilder(
                       animation: _createMenuController,

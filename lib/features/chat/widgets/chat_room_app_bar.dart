@@ -11,6 +11,7 @@ class ChatRoomAppBar extends StatelessWidget {
   const ChatRoomAppBar({
     super.key,
     required this.peer,
+    this.displayNameOverride,
     this.onBack,
     this.onHeaderTap,
     this.onInfoPressed,
@@ -19,6 +20,7 @@ class ChatRoomAppBar extends StatelessWidget {
   });
 
   final UserProfile peer;
+  final String? displayNameOverride;
   final VoidCallback? onBack;
   final VoidCallback? onHeaderTap;
   final VoidCallback? onInfoPressed;
@@ -28,6 +30,10 @@ class ChatRoomAppBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
+    final titleText =
+        (displayNameOverride != null && displayNameOverride!.trim().isNotEmpty)
+        ? displayNameOverride!.trim()
+        : peer.displayName;
     final showOnline = peer.isOnline && peer.privacy.showOnlineStatus;
     final subtitle = showOnline
         ? 'Active now'
@@ -98,7 +104,7 @@ class ChatRoomAppBar extends StatelessWidget {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      peer.displayName,
+                                      titleText,
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: AppTextStyles.settingsTitle

@@ -11,17 +11,20 @@ class ChatComposerBar extends StatelessWidget {
     required this.canSend,
     required this.onSend,
     this.isEnabled = true,
+    this.accentColor,
   });
 
   final TextEditingController controller;
   final bool canSend;
   final VoidCallback onSend;
   final bool isEnabled;
+  final Color? accentColor;
 
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
     final active = isEnabled && canSend;
+    final accent = accentColor ?? palette.primary;
 
     return Container(
       decoration: BoxDecoration(
@@ -65,7 +68,7 @@ class ChatComposerBar extends StatelessWidget {
                         onSubmitted: (_) {
                           if (active) onSend();
                         },
-                        cursorColor: palette.primary,
+                        cursorColor: accent,
                         style: AppTextStyles.inputText.copyWith(
                           color: palette.textPrimary,
                         ),
@@ -91,7 +94,7 @@ class ChatComposerBar extends StatelessWidget {
                       duration: const Duration(milliseconds: 160),
                       curve: Curves.easeOut,
                       decoration: BoxDecoration(
-                        color: active ? palette.primary : palette.searchFill,
+                        color: active ? accent : palette.searchFill,
                         shape: BoxShape.circle,
                       ),
                       child: Material(

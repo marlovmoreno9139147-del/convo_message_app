@@ -9,6 +9,8 @@ import '../../../shared/widgets/atoms/app_avatar.dart';
 import '../../profile/models/user_profile.dart';
 import '../../profile/services/profile_service.dart';
 import '../models/chat_message.dart';
+import '../models/chat_preference.dart';
+import '../models/chat_theme_option.dart';
 import '../models/chat_thread.dart';
 import '../services/chat_service.dart';
 import '../widgets/chat_composer_bar.dart';
@@ -17,7 +19,7 @@ import '../widgets/chat_message_bubble.dart';
 import '../widgets/chat_notice_banner.dart';
 import '../widgets/chat_room_app_bar.dart';
 import '../widgets/message_request_notice.dart';
-import '../models/chat_preference.dart';
+import 'chat_info_screen.dart';
 
 class ChatRoomScreen extends StatefulWidget {
   const ChatRoomScreen({super.key, required this.peer, this.initialChatId});
@@ -115,6 +117,20 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
         _initError = 'Could not open this conversation.';
         _isInitializing = false;
       });
+    }
+  }
+
+  Future<void> _openChatInfo(UserProfile peer) async {
+    final chatId = _chatId;
+    if (chatId == null) return;
+
+    final deleted = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (_) => ChatInfoScreen(chatId: chatId, peer: peer),
+      ),
+    );
+    if (deleted == true && mounted) {
+      Navigator.of(context).maybePop();
     }
   }
 
@@ -276,6 +292,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
 
   Widget _buildEmptyState(
     UserProfile peer,
+    String effectivePeerName,
     ChatThread? thread,
     ConvoPalette palette,
   ) {
@@ -291,7 +308,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
             AppAvatar(size: 76, imageUrl: peer.hasPhoto ? peer.photoUrl : null),
             const SizedBox(height: AppSpacing.md),
             Text(
-              peer.displayName,
+              effectivePeerName,
               textAlign: TextAlign.center,
               style: AppTextStyles.emptyTitle.copyWith(
                 color: palette.textPrimary,
@@ -324,11 +341,16 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
 
   Widget _buildMessagesArea(
     UserProfile peer,
+    String effectivePeerName,
     ChatThread? thread,
+    ChatThemeOption theme,
     ConvoPalette palette,
   ) {
+    final accent = theme.resolveAccent(palette);
+    final bubbleGradient = theme.resolveBubbleGradient(palette);
+
     if (_isInitializing) {
-      return Center(child: CircularProgressIndicator(color: palette.primary));
+      return Center(child: CircularProgressIndicator(color: accent));
     }
 
     if (_initError != null) {
@@ -376,9 +398,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
       builder: (context, prefSnapshot) {
         if (prefSnapshot.connectionState == ConnectionState.waiting &&
             !prefSnapshot.hasData) {
-          return Center(
-            child: CircularProgressIndicator(color: palette.primary),
-          );
+          return Center(child: CircularProgressIndicator(color: accent));
         }
 
         if (prefSnapshot.hasError) {
@@ -393,9 +413,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting &&
                 !snapshot.hasData) {
-              return Center(
-                child: CircularProgressIndicator(color: palette.primary),
-              );
+              return Center(child: CircularProgressIndicator(color: accent));
             }
 
             if (snapshot.hasError) {
@@ -415,7 +433,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
                 .toList();
 
             if (messages.isEmpty) {
-              return _buildEmptyState(peer, thread, palette);
+              return _buildEmptyState(peer, effectivePeerName, thread, palette);
             }
 
             _markIncomingReadIfNeeded(messages);
@@ -449,6 +467,8 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
                   isMine: msg.senderId == _currentUid,
                   isFirstInGroup: isFirstInGroup,
                   isLastInGroup: isLastInGroup,
+                  accentColor: accent,
+                  bubbleGradient: bubbleGradient,
                 );
 
                 if (!showDateHeader) return bubble;
@@ -472,10 +492,14 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
 
   Widget _buildBottomDock({
     required UserProfile peer,
+    required String effectivePeerName,
     required ChatThread? thread,
+    required ChatThemeOption theme,
     required bool isPeerBlocked,
+    required ConvoPalette palette,
   }) {
     final uid = _currentUid ?? '';
+    final accent = theme.resolveAccent(palette);
 
     if (isPeerBlocked) {
       return MessageRequestClosedNotice(
@@ -516,14 +540,16 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
     if (thread != null && thread.requestStatus == ChatRequestStatus.none) {
       noticeBanner = ChatNoticeBanner(
         icon: Icons.mark_chat_unread_outlined,
+        accentColor: accent,
         message:
-            '${peer.displayName} will be asked to accept your message before replying.',
+            '$effectivePeerName will be asked to accept your message before replying.',
       );
     } else if (thread != null && thread.isOutgoingRequest(uid)) {
       noticeBanner = ChatNoticeBanner(
         icon: Icons.hourglass_top_rounded,
+        accentColor: accent,
         message:
-            'Message request sent. Waiting for ${peer.displayName} to accept.',
+            'Message request sent. Waiting for $effectivePeerName to accept.',
       );
     }
 
@@ -536,6 +562,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
           controller: _composerController,
           canSend: _hasDraft,
           isEnabled: _chatId != null && !_isInitializing,
+          accentColor: accent,
           onSend: _handleSend,
         ),
       ],
@@ -560,6 +587,9 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
               stream: _chatThreadStream,
               builder: (context, threadSnapshot) {
                 final thread = threadSnapshot.data;
+                final theme = thread?.theme ?? ChatThemeOption.defaultTheme;
+                final peerNickname = thread?.nicknameFor(peer.uid);
+                final effectivePeerName = peerNickname ?? peer.displayName;
 
                 return Scaffold(
                   backgroundColor: palette.background,
@@ -567,13 +597,17 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
                     children: [
                       ChatRoomAppBar(
                         peer: peer,
-                        onInfoPressed: () {
-                          // TODO: Navigate to full-frame ChatInfoScreen.
-                          debugPrint('Chat info tapped for ${peer.uid}');
-                        },
+                        displayNameOverride: peerNickname,
+                        onInfoPressed: () => _openChatInfo(peer),
                       ),
                       Expanded(
-                        child: _buildMessagesArea(peer, thread, palette),
+                        child: _buildMessagesArea(
+                          peer,
+                          effectivePeerName,
+                          thread,
+                          theme,
+                          palette,
+                        ),
                       ),
                       AnimatedSwitcher(
                         duration: const Duration(milliseconds: 240),
@@ -592,8 +626,11 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
                             ),
                         child: _buildBottomDock(
                           peer: peer,
+                          effectivePeerName: effectivePeerName,
                           thread: thread,
+                          theme: theme,
                           isPeerBlocked: isPeerBlocked,
+                          palette: palette,
                         ),
                       ),
                     ],

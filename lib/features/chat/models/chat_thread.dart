@@ -1,5 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import 'chat_theme_option.dart';
+
 enum ChatRequestStatus {
   none,
   pending,
@@ -14,7 +16,6 @@ enum ChatRequestStatus {
       'pending' => ChatRequestStatus.pending,
       'accepted' => ChatRequestStatus.accepted,
       'declined' => ChatRequestStatus.declined,
-      // Keeps older test chat docs usable without requiring a manual reset.
       _ => hasMessages ? ChatRequestStatus.accepted : ChatRequestStatus.none,
     };
   }
@@ -51,6 +52,8 @@ class ChatThread {
     required this.requestStatus,
     this.participantInfo = const <String, ChatParticipantInfo>{},
     this.unreadCounts = const <String, int>{},
+    this.nicknames = const <String, String>{},
+    this.themeId = ChatThemeOption.defaultId,
     this.initiatedBy = '',
     this.respondedBy = '',
     this.respondedAt,
@@ -66,6 +69,8 @@ class ChatThread {
   final ChatRequestStatus requestStatus;
   final Map<String, ChatParticipantInfo> participantInfo;
   final Map<String, int> unreadCounts;
+  final Map<String, String> nicknames;
+  final String themeId;
   final String initiatedBy;
   final String respondedBy;
   final DateTime? respondedAt;
@@ -76,7 +81,18 @@ class ChatThread {
 
   bool get isGroup => type == 'group';
 
+  ChatThemeOption get theme => ChatThemeOption.fromId(themeId);
+
   int unreadCountFor(String uid) => unreadCounts[uid] ?? 0;
+
+  String? nicknameFor(String uid) {
+    final raw = nicknames[uid]?.trim() ?? '';
+    return raw.isNotEmpty ? raw : null;
+  }
+
+  String displayNameFor(String uid, {required String fallback}) {
+    return nicknameFor(uid) ?? fallback;
+  }
 
   String? otherParticipantUid(String currentUid) {
     if (isGroup) return null;
@@ -138,6 +154,16 @@ class ChatThread {
       });
     }
 
+    final nicknames = <String, String>{};
+    final rawNicknames = data['nicknames'];
+    if (rawNicknames is Map) {
+      rawNicknames.forEach((key, value) {
+        if (key is String && value is String && value.trim().isNotEmpty) {
+          nicknames[key] = value.trim();
+        }
+      });
+    }
+
     return ChatThread(
       chatId: doc.id,
       type: (data['type'] as String?) ?? 'direct',
@@ -150,6 +176,8 @@ class ChatThread {
       ),
       participantInfo: participantInfo,
       unreadCounts: unreadCounts,
+      nicknames: nicknames,
+      themeId: (data['themeId'] as String?) ?? ChatThemeOption.defaultId,
       initiatedBy: (data['initiatedBy'] as String?) ?? '',
       respondedBy: (data['respondedBy'] as String?) ?? '',
       respondedAt: rawRespondedAt is Timestamp ? rawRespondedAt.toDate() : null,

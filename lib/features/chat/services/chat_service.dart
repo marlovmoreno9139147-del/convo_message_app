@@ -8,6 +8,7 @@ import '../../profile/models/user_profile.dart';
 import '../models/chat_message.dart';
 import '../models/chat_thread.dart';
 import '../models/chat_preference.dart';
+import '../models/chat_theme_option.dart';
 
 class ChatFailure implements Exception {
   const ChatFailure(this.message);
@@ -35,6 +36,58 @@ class ChatService {
   static String buildDirectChatId(String uidA, String uidB) {
     final ids = [uidA, uidB]..sort();
     return 'direct_${ids[0]}_${ids[1]}';
+  }
+
+  static const int maxNicknameLength = 40;
+
+  /// Saves the shared conversation theme ID on `chats/{chatId}`.
+  Future<void> setChatTheme({
+    required String chatId,
+    required String themeId,
+  }) async {
+    final currentUid = _auth.currentUser?.uid;
+    if (currentUid == null) {
+      throw const ChatFailure('Please sign in to change the chat theme.');
+    }
+
+    final resolved = ChatThemeOption.fromId(themeId);
+    try {
+      await _chats.doc(chatId).update({'themeId': resolved.id});
+    } on FirebaseException catch (e) {
+      throw ChatFailure(_mapFirebaseError(e));
+    }
+  }
+
+  /// Sets or clears (when empty) a participant's shared nickname in `chats/{chatId}`.
+  Future<void> setChatNickname({
+    required String chatId,
+    required String targetUid,
+    required String nickname,
+  }) async {
+    final currentUid = _auth.currentUser?.uid;
+    if (currentUid == null) {
+      throw const ChatFailure('Please sign in to update nicknames.');
+    }
+
+    final cleanUid = targetUid.trim();
+    if (cleanUid.isEmpty) {
+      throw const ChatFailure('Invalid participant.');
+    }
+
+    final trimmed = nickname.trim();
+    if (trimmed.length > maxNicknameLength) {
+      throw const ChatFailure(
+        'Nicknames must be $maxNicknameLength characters or fewer.',
+      );
+    }
+
+    try {
+      await _chats.doc(chatId).update({
+        'nicknames.$cleanUid': trimmed.isEmpty ? FieldValue.delete() : trimmed,
+      });
+    } on FirebaseException catch (e) {
+      throw ChatFailure(_mapFirebaseError(e));
+    }
   }
 
   /// Fetches the existing 1:1 chat document between the signed-in user and
@@ -71,6 +124,8 @@ class ChatService {
         },
         'unreadCounts': {currentUser.uid: 0, peer.uid: 0},
         'requestStatus': ChatRequestStatus.none.value,
+        'themeId': ChatThemeOption.defaultId,
+        'nicknames': <String, String>{},
         'initiatedBy': '',
         'respondedBy': '',
         'respondedAt': null,

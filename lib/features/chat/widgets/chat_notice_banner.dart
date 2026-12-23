@@ -9,10 +9,12 @@ class ChatNoticeBanner extends StatelessWidget {
     super.key,
     required this.icon,
     required this.message,
+    this.accentColor,
   });
 
   final IconData icon;
   final String message;
+  final Color? accentColor;
 
   @override
   Widget build(BuildContext context) {
@@ -34,7 +36,7 @@ class ChatNoticeBanner extends StatelessWidget {
             ),
             child: Row(
               children: [
-                Icon(icon, size: 17, color: palette.primary),
+                Icon(icon, size: 17, color: accentColor ?? palette.primary),
                 const SizedBox(width: AppSpacing.sm),
                 Expanded(
                   child: Text(
