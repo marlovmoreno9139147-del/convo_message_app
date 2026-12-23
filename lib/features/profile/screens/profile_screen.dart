@@ -19,6 +19,7 @@ import '../widgets/profile_settings_tile.dart';
 import 'edit_profile_screen.dart';
 import 'password_security_screen.dart';
 import 'privacy_screen.dart';
+import 'notification_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -119,9 +120,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   void _handleNotifications() {
-    // TODO: Navigate to Notification Preferences screen.
-    debugPrint('Notifications tapped.');
-  }
+  Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => NotificationsScreen(initialProfile: _latestProfile),
+    ),
+  );
+}
 
   void _handleThemeChanged(int index) {
     final next = index == 0 ? ThemeMode.light : ThemeMode.dark;

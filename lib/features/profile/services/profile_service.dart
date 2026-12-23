@@ -11,6 +11,7 @@ import '../models/user_profile.dart';
 import '../utils/profile_validators.dart';
 import '../models/blocked_user.dart';
 import '../models/privacy_settings.dart';
+import '../models/notification_settings.dart';
 
 class ProfileFailure implements Exception {
   const ProfileFailure(this.message);
@@ -38,6 +39,16 @@ class ProfileService {
     'storyAudience',
     'photoAudience',
     'groupInviteAudience',
+  };
+  static const Set<String> _allowedNotificationKeys = {
+    'enabled',
+    'messages',
+    'groupMessages',
+    'friendRequests',
+    'stories',
+    'showPreviews',
+    'sound',
+    'vibration',
   };
 
   CollectionReference<Map<String, dynamic>> _blockedUsers(String uid) =>
@@ -125,6 +136,7 @@ class ProfileService {
               'photoPublicId': '',
               'qrToken': qrToken,
               'privacy': const PrivacySettings().toMap(),
+              'notifications': const NotificationSettings().toMap(),
               'isOnline': true,
               'lastSeen': FieldValue.serverTimestamp(),
               'createdAt': FieldValue.serverTimestamp(),
@@ -364,6 +376,27 @@ class ProfileService {
     try {
       await _users.doc(user.uid).update({
         'privacy.$key': value,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    } on FirebaseException catch (e) {
+      throw ProfileFailure(_mapFirebaseError(e));
+    }
+  }
+
+  /// Updates a single toggle inside `users/{uid}.notifications` using dot
+  /// notation (creates the map automatically if the user doc predates it).
+  Future<void> updateNotificationSetting({
+    required String key,
+    required bool value,
+  }) async {
+    if (!_allowedNotificationKeys.contains(key)) {
+      throw ProfileFailure('Unsupported notification setting: $key');
+    }
+
+    final user = _requireUser();
+    try {
+      await _users.doc(user.uid).update({
+        'notifications.$key': value,
         'updatedAt': FieldValue.serverTimestamp(),
       });
     } on FirebaseException catch (e) {

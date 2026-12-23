@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'notification_settings.dart';
 
 import 'privacy_settings.dart';
 
@@ -17,6 +18,7 @@ class UserProfile {
     this.createdAt,
     this.updatedAt,
     this.privacy = const PrivacySettings(),
+    this.notifications = const NotificationSettings(),
   });
 
   final String uid;
@@ -32,6 +34,7 @@ class UserProfile {
   final DateTime? createdAt;
   final DateTime? updatedAt;
   final PrivacySettings privacy;
+  final NotificationSettings notifications;
   String get handle => '@$username';
   bool get hasPhoto => photoUrl.trim().isNotEmpty;
 
@@ -52,6 +55,7 @@ class UserProfile {
       privacy: PrivacySettings.fromMap(
         data['privacy'] as Map<String, dynamic>?,
       ),
+      notifications: NotificationSettings.fromMap(data['notifications']),
       lastSeen: (data['lastSeen'] as Timestamp?)?.toDate(),
       createdAt: (data['createdAt'] as Timestamp?)?.toDate(),
       updatedAt: (data['updatedAt'] as Timestamp?)?.toDate(),
