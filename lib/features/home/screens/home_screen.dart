@@ -20,6 +20,8 @@ import '../widgets/filter_chips_row.dart';
 import '../widgets/home_bottom_bar.dart';
 import '../widgets/home_header.dart';
 import '../widgets/stories_strip.dart';
+import '../../../shared/utils/app_snackbar.dart';
+import '../../chat/screens/new_chat_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -160,8 +162,22 @@ class _HomeScreenState extends State<HomeScreen>
 
   void _handleNewChatTap() {
     _closeCreateMenu();
-    // TODO: Navigate to New Chat screen.
-    debugPrint('New Chat tapped.');
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => NewChatScreen(
+          onCreateGroupChat: _handleCreateGroupChatTap,
+          onConvoAiTap: _handleConvoAiTap,
+          onUserSelected: (user) {
+            // TODO: Navigate to direct chat room with user.uid.
+            debugPrint('Start new chat with: ${user.uid}');
+            AppSnackBar.showSuccess(
+              context,
+              'Chat screen coming next for ${user.displayName}.',
+            );
+          },
+        ),
+      ),
+    );
   }
 
   @override

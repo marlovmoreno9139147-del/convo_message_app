@@ -24,6 +24,21 @@ class AuthService {
 
   bool hasProvider(String providerId) => linkedProviderIds.contains(providerId);
 
+  /// Returns `true` only for accounts created with Email & Password that
+  /// have not verified their email yet. Google and Facebook accounts bypass
+  /// this check.
+  bool requiresEmailVerification(User user) {
+    if (user.emailVerified) return false;
+    final providerIds = user.providerData
+        .map((info) => info.providerId)
+        .toSet();
+    final hasPassword = providerIds.contains('password');
+    final hasSocial =
+        providerIds.contains('google.com') ||
+        providerIds.contains('facebook.com');
+    return hasPassword && !hasSocial;
+  }
+
   User _requireUser() {
     final user = currentUser;
     if (user == null) {

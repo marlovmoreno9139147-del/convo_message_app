@@ -5,6 +5,7 @@ import '../../../core/theme/convo_palette.dart';
 import '../../home/screens/home_screen.dart';
 import '../../onboarding/screens/onboarding_screen.dart';
 import '../services/auth_service.dart';
+import 'verify_email_screen.dart';
 
 class AuthGate extends StatelessWidget {
   const AuthGate({super.key});
@@ -12,9 +13,10 @@ class AuthGate extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
+    final authService = AuthService();
 
     return StreamBuilder<User?>(
-      stream: AuthService().authStateChanges,
+      stream: authService.authStateChanges,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return Scaffold(
@@ -24,9 +26,15 @@ class AuthGate extends StatelessWidget {
             ),
           );
         }
-        if (snapshot.hasData) {
+
+        final user = snapshot.data;
+        if (user != null) {
+          if (authService.requiresEmailVerification(user)) {
+            return const VerifyEmailScreen();
+          }
           return const HomeScreen();
         }
+
         return const OnboardingScreen();
       },
     );

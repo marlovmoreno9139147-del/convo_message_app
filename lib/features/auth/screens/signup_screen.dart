@@ -14,6 +14,7 @@ import '../services/auth_service.dart';
 import '../widgets/auth_footer_link.dart';
 import '../widgets/signup_form.dart';
 import 'login_screen.dart';
+import 'verify_email_screen.dart';
 
 class SignUpScreen extends StatefulWidget {
   const SignUpScreen({super.key});
@@ -49,11 +50,41 @@ class _SignUpScreenState extends State<SignUpScreen> {
     }
   }
 
-  void _handleCreateAccount(String email, String password) {
-    _runAuthAction(
-      () => _authService.signUpWithEmail(email: email, password: password),
-      successMessage: 'Account created for $email',
-    );
+  Future<void> _handleCreateAccount(String email, String password) async {
+    if (_isLoading) return;
+    setState(() => _isLoading = true);
+
+    try {
+      await _authService.signUpWithEmail(email: email, password: password);
+
+      bool verificationSent = false;
+      String? sendError;
+      try {
+        await _authService.sendEmailVerification();
+        verificationSent = true;
+      } on AuthFailure catch (e) {
+        sendError = e.message;
+      }
+
+      if (!mounted) return;
+      if (verificationSent) {
+        AppSnackBar.showSuccess(context, 'Verification link sent to $email');
+      } else if (sendError != null) {
+        AppSnackBar.showError(context, sendError);
+      }
+
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute<void>(
+          builder: (_) => VerifyEmailScreen(initialEmailSent: verificationSent),
+        ),
+        (_) => false,
+      );
+    } on AuthFailure catch (e) {
+      if (!mounted) return;
+      AppSnackBar.showError(context, e.message);
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
   }
 
   void _handleGoogleSignUp() {

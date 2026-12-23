@@ -14,6 +14,7 @@ import '../services/auth_service.dart';
 import '../widgets/auth_footer_link.dart';
 import '../widgets/login_form.dart';
 import 'signup_screen.dart';
+import 'verify_email_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -36,6 +37,20 @@ class _LoginScreenState extends State<LoginScreen> {
     try {
       final result = await action();
       if (!mounted || result == null) return;
+
+      final user = _authService.currentUser;
+      if (user != null && _authService.requiresEmailVerification(user)) {
+        AppSnackBar.showError(
+          context,
+          'Please verify your email address before continuing.',
+        );
+        Navigator.of(context).pushAndRemoveUntil(
+          MaterialPageRoute<void>(builder: (_) => const VerifyEmailScreen()),
+          (_) => false,
+        );
+        return;
+      }
+
       AppSnackBar.showSuccess(context, successMessage);
       Navigator.of(context).pushAndRemoveUntil(
         MaterialPageRoute<void>(builder: (_) => const HomeScreen()),
