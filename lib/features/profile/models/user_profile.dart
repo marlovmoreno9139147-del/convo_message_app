@@ -1,6 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'notification_settings.dart';
 
+import 'notification_settings.dart';
 import 'privacy_settings.dart';
 
 class UserProfile {
@@ -12,7 +12,7 @@ class UserProfile {
     required this.photoUrl,
     this.photoPublicId = '',
     required this.bio,
-    required this.qrToken,
+    this.qrToken = '',
     required this.isOnline,
     this.lastSeen,
     this.createdAt,
@@ -35,6 +35,7 @@ class UserProfile {
   final DateTime? updatedAt;
   final PrivacySettings privacy;
   final NotificationSettings notifications;
+
   String get handle => '@$username';
   bool get hasPhoto => photoUrl.trim().isNotEmpty;
 
@@ -75,6 +76,7 @@ class UserProfile {
     DateTime? createdAt,
     DateTime? updatedAt,
     PrivacySettings? privacy,
+    NotificationSettings? notifications,
   }) {
     return UserProfile(
       uid: uid,
@@ -90,6 +92,7 @@ class UserProfile {
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       privacy: privacy ?? this.privacy,
+      notifications: notifications ?? this.notifications,
     );
   }
 }

@@ -17,6 +17,7 @@ import '../widgets/filter_chips_row.dart';
 import '../widgets/home_bottom_bar.dart';
 import '../widgets/home_header.dart';
 import '../widgets/stories_strip.dart';
+import '../../profile/screens/qr_code_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -85,8 +86,11 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _handleQrScanTap() {
-    // TODO: Navigate to QR code discovery / scanner screen.
-    debugPrint('QR scan tapped.');
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => const QrCodeScreen(initialTabIndex: 1),
+      ),
+    );
   }
 
   void _handleCreateStory() {

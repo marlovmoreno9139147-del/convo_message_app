@@ -20,6 +20,8 @@ import 'edit_profile_screen.dart';
 import 'password_security_screen.dart';
 import 'privacy_screen.dart';
 import 'notification_screen.dart';
+import 'help_support_screen.dart';
+import 'qr_code_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -86,8 +88,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   void _handleQrCodeTap() {
-    // TODO: Navigate to My QR Code / QR scanner screen.
-    debugPrint('Profile QR code tapped.');
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            QrCodeScreen(initialProfile: _latestProfile, initialTabIndex: 0),
+      ),
+    );
   }
 
   void _openEditProfile({bool openPhotoSheetOnStart = false}) {
@@ -120,12 +126,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   void _handleNotifications() {
-  Navigator.of(context).push(
-    MaterialPageRoute<void>(
-      builder: (_) => NotificationsScreen(initialProfile: _latestProfile),
-    ),
-  );
-}
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => NotificationsScreen(initialProfile: _latestProfile),
+      ),
+    );
+  }
 
   void _handleThemeChanged(int index) {
     final next = index == 0 ? ThemeMode.light : ThemeMode.dark;
@@ -134,8 +140,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   void _handleHelpAndSupport() {
-    // TODO: Navigate to Help & Support screen.
-    debugPrint('Help & support tapped.');
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => HelpSupportScreen(initialProfile: _latestProfile),
+      ),
+    );
   }
 
   Future<void> _handleLogout() async {

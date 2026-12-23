@@ -1,4 +1,3 @@
-import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -7,11 +6,12 @@ import 'package:flutter/foundation.dart' show debugPrint;
 
 import '../../../core/constants/cloudinary_config.dart';
 import '../../../core/services/cloudinary_service.dart';
+import '../models/blocked_user.dart';
+import '../models/notification_settings.dart';
+import '../models/privacy_settings.dart';
 import '../models/user_profile.dart';
 import '../utils/profile_validators.dart';
-import '../models/blocked_user.dart';
-import '../models/privacy_settings.dart';
-import '../models/notification_settings.dart';
+import '../utils/qr_payload.dart';
 
 class ProfileFailure implements Exception {
   const ProfileFailure(this.message);
@@ -62,6 +62,8 @@ class ProfileService {
       _db.collection('users');
   CollectionReference<Map<String, dynamic>> get _usernames =>
       _db.collection('usernames');
+  CollectionReference<Map<String, dynamic>> get _qrTokens =>
+      _db.collection('qr_tokens');
 
   User _requireUser() {
     final user = _auth.currentUser;
@@ -88,7 +90,8 @@ class ProfileService {
     return UserProfile.fromFirestore(doc);
   }
 
-  /// Idempotently creates `users/{uid}` and reserves its initial `@username`.
+  /// Idempotently creates `users/{uid}`, reserves its initial `@username`,
+  /// and registers its `qr_tokens/{token}` lookup doc.
   Future<UserProfile> ensureUserProfile(User user) async {
     try {
       final existing = await _users.doc(user.uid).get();
@@ -97,7 +100,7 @@ class ProfileService {
       }
 
       final displayName = _resolveInitialDisplayName(user);
-      final qrToken = _generateQrToken();
+      final qrToken = QrPayload.generateToken();
 
       for (int attempt = 0; attempt < 5; attempt++) {
         final candidate = ProfileValidators.buildInitialUsername(
@@ -121,6 +124,11 @@ class ProfileService {
             }
 
             tx.set(usernameRef, {
+              'uid': user.uid,
+              'createdAt': FieldValue.serverTimestamp(),
+            });
+
+            tx.set(_qrTokens.doc(qrToken), {
               'uid': user.uid,
               'createdAt': FieldValue.serverTimestamp(),
             });
@@ -341,8 +349,8 @@ class ProfileService {
     }
   }
 
-  /// Atomically deletes `usernames/{username}` and `users/{uid}`.
-  /// Requires owner delete permission on both collections in Firestore rules.
+  /// Atomically deletes `usernames/{username}`, `qr_tokens/{qrToken}`, and
+  /// `users/{uid}`. Requires owner delete permission on those collections.
   Future<void> deleteProfileData(String uid) async {
     try {
       await _db.runTransaction<void>((tx) async {
@@ -350,10 +358,26 @@ class ProfileService {
         final userSnap = await tx.get(userRef);
         if (!userSnap.exists) return;
 
-        final username = ((userSnap.data()?['username'] as String?) ?? '')
-            .toLowerCase();
+        final data = userSnap.data() ?? const <String, dynamic>{};
+        final username = ((data['username'] as String?) ?? '').toLowerCase();
+        final qrToken = ((data['qrToken'] as String?) ?? '').trim();
+
+        DocumentReference? qrTokenRef;
+        bool deleteQrToken = false;
+        if (qrToken.isNotEmpty) {
+          qrTokenRef = _qrTokens.doc(qrToken);
+          final qrTokenSnap = await tx.get(qrTokenRef);
+          final qrTokenData = qrTokenSnap.data() as Map<String, dynamic>?;
+          deleteQrToken =
+              qrTokenSnap.exists &&
+              (qrTokenData?['uid'] as String?) == uid;
+        }
+
         if (username.isNotEmpty) {
           tx.delete(_usernames.doc(username));
+        }
+        if (deleteQrToken && qrTokenRef != null) {
+          tx.delete(qrTokenRef);
         }
         tx.delete(userRef);
       });
@@ -404,17 +428,109 @@ class ProfileService {
     }
   }
 
-  /// Rotates `users/{uid}.qrToken` so any previously shared QR code stops working.
-  Future<String> resetQrToken() async {
+  /// Ensures `users/{uid}.qrToken` and its `qr_tokens/{token}` lookup doc both
+  /// exist (backfilling the lookup doc for older accounts automatically).
+  Future<String> ensureQrToken() async {
     final user = _requireUser();
-    final newToken = _generateQrToken();
+    final userRef = _users.doc(user.uid);
 
     try {
-      await _users.doc(user.uid).update({
-        'qrToken': newToken,
-        'updatedAt': FieldValue.serverTimestamp(),
+      return await _db.runTransaction<String>((tx) async {
+        final snap = await tx.get(userRef);
+        final existing = (snap.data()?['qrToken'] as String?)?.trim() ?? '';
+
+        if (existing.isNotEmpty) {
+          final existingTokenRef = _qrTokens.doc(existing);
+          final existingTokenSnap = await tx.get(existingTokenRef);
+          if (existingTokenSnap.exists &&
+              (existingTokenSnap.data()?['uid'] as String?) == user.uid) {
+            return existing;
+          }
+          if (!existingTokenSnap.exists) {
+            tx.set(existingTokenRef, {
+              'uid': user.uid,
+              'createdAt': FieldValue.serverTimestamp(),
+            });
+            return existing;
+          }
+        }
+
+        final newToken = QrPayload.generateToken();
+        tx.set(userRef, {
+          'qrToken': newToken,
+          'updatedAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true));
+        tx.set(_qrTokens.doc(newToken), {
+          'uid': user.uid,
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+        return newToken;
       });
-      return newToken;
+    } on FirebaseException catch (e) {
+      throw ProfileFailure(_mapFirebaseError(e));
+    }
+  }
+
+  /// Rotates `users/{uid}.qrToken` and deletes the old `qr_tokens/{oldToken}`
+  /// mapping so previously shared QR codes stop working immediately.
+  Future<String> resetQrToken() async {
+    final user = _requireUser();
+    final userRef = _users.doc(user.uid);
+
+    try {
+      return await _db.runTransaction<String>((tx) async {
+        final snap = await tx.get(userRef);
+        final oldToken = (snap.data()?['qrToken'] as String?)?.trim() ?? '';
+        final oldTokenRef = oldToken.isNotEmpty
+            ? _qrTokens.doc(oldToken)
+            : null;
+        final oldTokenSnap = oldTokenRef != null
+            ? await tx.get(oldTokenRef)
+            : null;
+
+        final newToken = QrPayload.generateToken();
+
+        if (oldTokenRef != null &&
+            oldTokenSnap != null &&
+            oldTokenSnap.exists &&
+            (oldTokenSnap.data()?['uid'] as String?) == user.uid) {
+          tx.delete(oldTokenRef);
+        }
+
+        tx.set(userRef, {
+          'qrToken': newToken,
+          'updatedAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true));
+        tx.set(_qrTokens.doc(newToken), {
+          'uid': user.uid,
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+        return newToken;
+      });
+    } on FirebaseException catch (e) {
+      throw ProfileFailure(_mapFirebaseError(e));
+    }
+  }
+
+  /// Resolves a scanned token to `(uid, profile)` or returns null if invalid,
+  /// expired/reset, or deleted.
+  Future<(String uid, UserProfile profile)?> resolveQrToken(
+    String token,
+  ) async {
+    final cleanToken = token.trim();
+    if (cleanToken.isEmpty) return null;
+
+    try {
+      final tokenSnap = await _qrTokens.doc(cleanToken).get();
+      if (!tokenSnap.exists) return null;
+
+      final uid = (tokenSnap.data()?['uid'] as String?)?.trim() ?? '';
+      if (uid.isEmpty) return null;
+
+      final userSnap = await _users.doc(uid).get();
+      if (!userSnap.exists || userSnap.data() == null) return null;
+
+      return (uid, UserProfile.fromFirestore(userSnap));
     } on FirebaseException catch (e) {
       throw ProfileFailure(_mapFirebaseError(e));
     }
@@ -456,14 +572,6 @@ class ProfileService {
       }
     }
     return 'Convo User';
-  }
-
-  String _generateQrToken() {
-    final random = Random.secure();
-    return List.generate(
-      16,
-      (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0'),
-    ).join();
   }
 
   String _mapFirebaseError(FirebaseException e) {
