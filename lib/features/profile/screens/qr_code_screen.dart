@@ -16,6 +16,7 @@ import '../widgets/my_qr_card.dart';
 import '../widgets/qr_scanner_view.dart';
 import '../widgets/scanned_profile_sheet.dart';
 import 'privacy_screen.dart';
+import '../../chat/screens/chat_room_screen.dart';
 
 class QrCodeScreen extends StatefulWidget {
   const QrCodeScreen({
@@ -188,7 +189,11 @@ class _QrCodeScreenState extends State<QrCodeScreen> {
         targetUid: targetUid,
         profile: targetProfile,
         onMessageTap: () {
-          // TODO: Navigate to direct chat screen with targetUid.
+          Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => ChatRoomScreen(peer: targetProfile),
+            ),
+          );
           debugPrint('Start chat from QR scan with: $targetUid');
           AppSnackBar.showSuccess(
             context,

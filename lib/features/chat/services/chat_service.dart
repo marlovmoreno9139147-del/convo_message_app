@@ -1,0 +1,511 @@
+import 'dart:async';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart' show debugPrint;
+
+import '../../profile/models/user_profile.dart';
+import '../models/chat_message.dart';
+import '../models/chat_thread.dart';
+import '../models/chat_preference.dart';
+
+class ChatFailure implements Exception {
+  const ChatFailure(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
+class ChatService {
+  ChatService({FirebaseAuth? auth, FirebaseFirestore? db})
+    : _auth = auth ?? FirebaseAuth.instance,
+      _db = db ?? FirebaseFirestore.instance;
+
+  final FirebaseAuth _auth;
+  final FirebaseFirestore _db;
+
+  CollectionReference<Map<String, dynamic>> get _chats =>
+      _db.collection('chats');
+  CollectionReference<Map<String, dynamic>> get _users =>
+      _db.collection('users');
+
+  /// Generates a stable, order-independent ID for any 1:1 conversation.
+  static String buildDirectChatId(String uidA, String uidB) {
+    final ids = [uidA, uidB]..sort();
+    return 'direct_${ids[0]}_${ids[1]}';
+  }
+
+  /// Fetches the existing 1:1 chat document between the signed-in user and
+  /// [peer], or creates it in the `none` state until the first message is sent.
+  Future<String> getOrCreateDirectChat(UserProfile peer) async {
+    final currentUser = _auth.currentUser;
+    if (currentUser == null) {
+      throw const ChatFailure('Please sign in to start a conversation.');
+    }
+    if (currentUser.uid == peer.uid) {
+      throw const ChatFailure('You cannot start a chat with yourself.');
+    }
+
+    final chatId = buildDirectChatId(currentUser.uid, peer.uid);
+    final chatRef = _chats.doc(chatId);
+
+    try {
+      final existing = await chatRef.get();
+      if (existing.exists) return chatId;
+
+      final mySnapshot = await _fetchMySummary(currentUser);
+      final participantIds = [currentUser.uid, peer.uid]..sort();
+
+      await chatRef.set({
+        'type': 'direct',
+        'participantIds': participantIds,
+        'participantInfo': {
+          currentUser.uid: mySnapshot,
+          peer.uid: {
+            'displayName': peer.displayName,
+            'username': peer.username,
+            'photoUrl': peer.photoUrl,
+          },
+        },
+        'unreadCounts': {currentUser.uid: 0, peer.uid: 0},
+        'requestStatus': ChatRequestStatus.none.value,
+        'initiatedBy': '',
+        'respondedBy': '',
+        'respondedAt': null,
+        'lastMessageText': '',
+        'lastMessageSenderId': '',
+        'lastMessageAt': null,
+        'createdAt': FieldValue.serverTimestamp(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+
+      return chatId;
+    } on FirebaseException catch (e) {
+      throw ChatFailure(_mapFirebaseError(e));
+    }
+  }
+
+  /// Streams chat metadata (including message-request state) live.
+  Stream<ChatThread?> streamChatThread(String chatId) {
+    return _chats.doc(chatId).snapshots().map((doc) {
+      if (!doc.exists) return null;
+      return ChatThread.fromFirestore(doc);
+    });
+  }
+
+  /// Streams all visible conversations for the signed-in user, newest first.
+  /// Sorts in Dart so no composite Firestore index is required.
+  Stream<List<ChatThread>> streamUserChats() {
+    final currentUid = _auth.currentUser?.uid;
+    if (currentUid == null) {
+      return Stream.value(const <ChatThread>[]);
+    }
+
+    return _chats
+        .where('participantIds', arrayContains: currentUid)
+        .snapshots()
+        .map((snap) {
+          final threads = snap.docs
+              .map(ChatThread.fromFirestore)
+              .where(
+                (thread) =>
+                    thread.lastMessageText.isNotEmpty ||
+                    thread.requestStatus == ChatRequestStatus.accepted,
+              )
+              .toList();
+
+          threads.sort((a, b) {
+            final aTime = _sortTimestamp(a);
+            final bTime = _sortTimestamp(b);
+            return bTime.compareTo(aTime);
+          });
+
+          return threads;
+        });
+  }
+
+  /// Streams the signed-in user's blocked UIDs for live inbox filtering.
+  Stream<Set<String>> streamBlockedUids() {
+    final currentUid = _auth.currentUser?.uid;
+    if (currentUid == null) {
+      return Stream.value(const <String>{});
+    }
+
+    return _users
+        .doc(currentUid)
+        .collection('blockedUsers')
+        .snapshots()
+        .map((snap) => snap.docs.map((doc) => doc.id).toSet());
+  }
+
+  CollectionReference<Map<String, dynamic>> _chatPrefs(String uid) =>
+      _users.doc(uid).collection('chatPreferences');
+
+  /// Streams the current user's private pin/mute/unread/hide settings per chat.
+  Stream<Map<String, ChatPreference>> streamChatPreferences() {
+    final currentUid = _auth.currentUser?.uid;
+    if (currentUid == null) {
+      return Stream.value(const <String, ChatPreference>{});
+    }
+
+    return _chatPrefs(currentUid).snapshots().map((snap) {
+      final prefs = <String, ChatPreference>{};
+      for (final doc in snap.docs) {
+        prefs[doc.id] = ChatPreference.fromFirestore(doc);
+      }
+      return prefs;
+    });
+  }
+
+Future<void> setChatPinned({
+  required String chatId,
+  required bool isPinned,
+}) async {
+  final currentUid = _auth.currentUser?.uid;
+  if (currentUid == null) {
+    throw const ChatFailure('Please sign in to pin conversations.');
+  }
+
+  try {
+    await _chatPrefs(currentUid).doc(chatId).set({
+      'isPinned': isPinned,
+      'updatedAt': FieldValue.serverTimestamp(),
+    }, SetOptions(merge: true));
+  } on FirebaseException catch (e) {
+    throw ChatFailure(_mapFirebaseError(e));
+  }
+}
+
+Future<void> setChatMuted({
+  required String chatId,
+  required bool isMuted,
+}) async {
+  final currentUid = _auth.currentUser?.uid;
+  if (currentUid == null) {
+    throw const ChatFailure('Please sign in to mute conversations.');
+  }
+
+  try {
+    await _chatPrefs(currentUid).doc(chatId).set({
+      'isMuted': isMuted,
+      'updatedAt': FieldValue.serverTimestamp(),
+    }, SetOptions(merge: true));
+  } on FirebaseException catch (e) {
+    throw ChatFailure(_mapFirebaseError(e));
+  }
+}
+
+Future<void> setChatMarkedUnread({
+  required String chatId,
+  required bool isMarkedUnread,
+}) async {
+  final currentUid = _auth.currentUser?.uid;
+  if (currentUid == null) {
+    throw const ChatFailure('Please sign in to update this conversation.');
+  }
+
+  try {
+    if (isMarkedUnread) {
+      await _chatPrefs(currentUid).doc(chatId).set({
+        'isMarkedUnread': true,
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+    } else {
+      await markChatRead(chatId);
+    }
+  } on FirebaseException catch (e) {
+    throw ChatFailure(_mapFirebaseError(e));
+  }
+}
+
+/// Hides [chatId] for the signed-in user only. The chat automatically
+/// reappears if a newer message arrives later.
+Future<void> hideChatForMe(String chatId) async {
+  final currentUid = _auth.currentUser?.uid;
+  if (currentUid == null) {
+    throw const ChatFailure('Please sign in to delete conversations.');
+  }
+
+  try {
+    await _chatPrefs(currentUid).doc(chatId).set({
+      'hiddenAt': FieldValue.serverTimestamp(),
+      'isPinned': false,
+      'isMarkedUnread': false,
+      'updatedAt': FieldValue.serverTimestamp(),
+    }, SetOptions(merge: true));
+  } on FirebaseException catch (e) {
+    throw ChatFailure(_mapFirebaseError(e));
+  }
+
+  try {
+    await _chats.doc(chatId).update({'unreadCounts.$currentUid': 0});
+  } catch (e) {
+    debugPrint('Unread reset on hideChatForMe skipped: $e');
+  }
+}
+
+  /// Fetches a peer's full [UserProfile] when opening a chat row whose live
+  /// stream hasn't emitted yet.
+  Future<UserProfile?> fetchUserProfile(String uid) async {
+    try {
+      final doc = await _users.doc(uid).get();
+      if (!doc.exists) return null;
+      return UserProfile.fromFirestore(doc);
+    } on FirebaseException catch (e) {
+      throw ChatFailure(_mapFirebaseError(e));
+    }
+  }
+
+  DateTime _sortTimestamp(ChatThread thread) {
+    final resolved = thread.lastMessageAt ?? thread.updatedAt;
+    if (resolved != null) return resolved;
+    // Keep a freshly sent optimistic message pinned at the top until the
+    // server timestamp resolves.
+    if (thread.lastMessageText.isNotEmpty) return DateTime.now();
+    return DateTime.fromMillisecondsSinceEpoch(0);
+  }
+
+  /// Streams whether the signed-in user currently blocks [peerUid].
+  Stream<bool> streamIsPeerBlocked(String peerUid) {
+    final currentUid = _auth.currentUser?.uid;
+    if (currentUid == null) return Stream.value(false);
+
+    return _users
+        .doc(currentUid)
+        .collection('blockedUsers')
+        .doc(peerUid)
+        .snapshots()
+        .map((doc) => doc.exists);
+  }
+
+  /// Streams messages newest-first for `ListView(reverse: true)`.
+  Stream<List<ChatMessage>> streamMessages(String chatId, {int limit = 60}) {
+    return _chats
+        .doc(chatId)
+        .collection('messages')
+        .orderBy('createdAt', descending: true)
+        .limit(limit)
+        .snapshots()
+        .map((snap) => snap.docs.map(ChatMessage.fromFirestore).toList());
+  }
+
+  /// Atomically appends a text message, transitions `none` -> `pending` on the
+  /// first message, and prevents replies until the recipient accepts.
+  Future<void> sendTextMessage({
+    required String chatId,
+    required String peerUid,
+    required String text,
+  }) async {
+    final currentUid = _auth.currentUser?.uid;
+    if (currentUid == null) {
+      throw const ChatFailure('Please sign in to send messages.');
+    }
+
+    final trimmed = text.trim();
+    if (trimmed.isEmpty) return;
+
+    final chatRef = _chats.doc(chatId);
+    final messageRef = chatRef.collection('messages').doc();
+
+    try {
+      await _db.runTransaction((tx) async {
+        final snap = await tx.get(chatRef);
+        if (!snap.exists) {
+          throw const ChatFailure('Conversation not found.');
+        }
+
+        final data = snap.data() ?? const <String, dynamic>{};
+        final lastText = (data['lastMessageText'] as String?) ?? '';
+        final status = ChatRequestStatus.fromValue(
+          data['requestStatus'] as String?,
+          hasMessages: lastText.isNotEmpty,
+        );
+        final initiatedBy = (data['initiatedBy'] as String?) ?? '';
+
+        if (status == ChatRequestStatus.declined) {
+          throw const ChatFailure(
+            'This conversation is no longer accepting messages.',
+          );
+        }
+        if (status == ChatRequestStatus.pending && initiatedBy != currentUid) {
+          throw const ChatFailure(
+            'Accept this message request before replying.',
+          );
+        }
+
+        tx.set(messageRef, {
+          'senderId': currentUid,
+          'type': 'text',
+          'text': trimmed,
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+
+        final updates = <String, Object?>{
+          'lastMessageText': trimmed,
+          'lastMessageSenderId': currentUid,
+          'lastMessageAt': FieldValue.serverTimestamp(),
+          'updatedAt': FieldValue.serverTimestamp(),
+          'unreadCounts.$currentUid': 0,
+          'unreadCounts.$peerUid': FieldValue.increment(1),
+        };
+
+        if (status == ChatRequestStatus.none) {
+          updates['requestStatus'] = ChatRequestStatus.pending.value;
+          updates['initiatedBy'] = currentUid;
+        }
+
+        tx.update(chatRef, updates);
+      });
+    } on ChatFailure {
+      rethrow;
+    } on FirebaseException catch (e) {
+      throw ChatFailure(_mapFirebaseError(e));
+    }
+  }
+
+  /// Accepts a pending (or previously self-declined) message request.
+  Future<void> acceptMessageRequest(String chatId) async {
+    await _updateRequestStatus(chatId, ChatRequestStatus.accepted);
+  }
+
+  /// Declines a pending message request without adding or blocking the sender.
+  Future<void> declineMessageRequest(String chatId) async {
+    await _updateRequestStatus(chatId, ChatRequestStatus.declined);
+  }
+
+  /// Declines the request (if still pending) and blocks [peer] in `blockedUsers`.
+  Future<void> blockAndDeclineRequest({
+    required String chatId,
+    required UserProfile peer,
+  }) async {
+    final currentUid = _auth.currentUser?.uid;
+    if (currentUid == null) {
+      throw const ChatFailure('Please sign in to block users.');
+    }
+
+    final chatRef = _chats.doc(chatId);
+    final blockedRef = _users
+        .doc(currentUid)
+        .collection('blockedUsers')
+        .doc(peer.uid);
+
+    try {
+      final snap = await chatRef.get();
+      final data = snap.data() ?? const <String, dynamic>{};
+      final status = ChatRequestStatus.fromValue(
+        data['requestStatus'] as String?,
+        hasMessages: ((data['lastMessageText'] as String?) ?? '').isNotEmpty,
+      );
+      final initiatedBy = (data['initiatedBy'] as String?) ?? '';
+
+      final batch = _db.batch();
+      if (snap.exists &&
+          status == ChatRequestStatus.pending &&
+          initiatedBy != currentUid) {
+        batch.update(chatRef, {
+          'requestStatus': ChatRequestStatus.declined.value,
+          'respondedBy': currentUid,
+          'respondedAt': FieldValue.serverTimestamp(),
+          'updatedAt': FieldValue.serverTimestamp(),
+          'unreadCounts.$currentUid': 0,
+        });
+      }
+
+      batch.set(blockedRef, {
+        'uid': peer.uid,
+        'displayName': peer.displayName,
+        'username': peer.username,
+        'photoUrl': peer.photoUrl,
+        'blockedAt': FieldValue.serverTimestamp(),
+      });
+
+      await batch.commit();
+    } on FirebaseException catch (e) {
+      throw ChatFailure(_mapFirebaseError(e));
+    }
+  }
+
+  Future<void> _updateRequestStatus(
+    String chatId,
+    ChatRequestStatus status,
+  ) async {
+    final currentUid = _auth.currentUser?.uid;
+    if (currentUid == null) {
+      throw const ChatFailure('Please sign in to respond to this request.');
+    }
+
+    try {
+      await _chats.doc(chatId).update({
+        'requestStatus': status.value,
+        'respondedBy': currentUid,
+        'respondedAt': FieldValue.serverTimestamp(),
+        'updatedAt': FieldValue.serverTimestamp(),
+        'unreadCounts.$currentUid': 0,
+      });
+    } on FirebaseException catch (e) {
+      throw ChatFailure(_mapFirebaseError(e));
+    }
+  }
+
+  /// Resets the current user's unread count for [chatId].
+  /// Resets the current user's unread count (and manual unread flag) for [chatId].
+  Future<void> markChatRead(String chatId) async {
+    final currentUid = _auth.currentUser?.uid;
+    if (currentUid == null) return;
+
+    try {
+      await _chats.doc(chatId).update({'unreadCounts.$currentUid': 0});
+    } catch (e) {
+      debugPrint('markChatRead skipped: $e');
+    }
+
+    try {
+      await _chatPrefs(currentUid)
+          .doc(chatId)
+          .update({'isMarkedUnread': false});
+    } catch (_) {
+      // No preference doc exists yet for this chat — safe to ignore.
+    }
+  }
+
+  Future<Map<String, dynamic>> _fetchMySummary(User currentUser) async {
+    Map<String, dynamic>? data;
+    try {
+      final doc = await _users.doc(currentUser.uid).get();
+      data = doc.data();
+    } catch (e) {
+      debugPrint('Current user profile lookup skipped: $e');
+    }
+
+    final docName = (data?['displayName'] as String?)?.trim() ?? '';
+    final docUsername = (data?['username'] as String?)?.trim() ?? '';
+    final docPhoto = (data?['photoUrl'] as String?)?.trim() ?? '';
+
+    final authName = currentUser.displayName?.trim() ?? '';
+    final emailPrefix = currentUser.email?.split('@').first.trim() ?? '';
+
+    return {
+      'displayName': docName.isNotEmpty
+          ? docName
+          : (authName.isNotEmpty
+                ? authName
+                : (emailPrefix.isNotEmpty ? emailPrefix : 'Convo User')),
+      'username': docUsername,
+      'photoUrl': docPhoto.isNotEmpty
+          ? docPhoto
+          : (currentUser.photoURL?.trim() ?? ''),
+    };
+  }
+
+  String _mapFirebaseError(FirebaseException e) {
+    return switch (e.code) {
+      'permission-denied' =>
+        'Permission denied. Check your Firestore rules for chats and messages.',
+      'unavailable' ||
+      'network-request-failed' => 'Network error. Check your connection.',
+      _ => e.message ?? 'Could not update conversation.',
+    };
+  }
+}
