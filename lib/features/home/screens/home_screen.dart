@@ -17,6 +17,7 @@ import '../../chat/models/chat_thread.dart';
 import '../../chat/screens/chat_room_screen.dart';
 import '../../chat/screens/new_chat_screen.dart';
 import '../../chat/services/chat_service.dart';
+import '../../friends/screens/create_story_screen.dart';
 import '../../friends/screens/friends_screen.dart';
 import '../../profile/models/user_profile.dart';
 import '../../profile/screens/profile_screen.dart';
@@ -69,15 +70,14 @@ String _formatChatListTime(DateTime? dateTime) {
   return '${dateTime.month}/${dateTime.day}/$yy';
 }
 
-typedef ChatTileLongPressCallback =
-    void Function({
-      required UserProfile? livePeer,
-      required String displayName,
-      required String? photoUrl,
-      required String previewText,
-      required bool isUnread,
-      required Rect? anchorRect,
-    });
+typedef ChatTileLongPressCallback = void Function({
+  required UserProfile? livePeer,
+  required String displayName,
+  required String? photoUrl,
+  required String previewText,
+  required bool isUnread,
+  required Rect? anchorRect,
+});
 
 class HomeChatTile extends StatefulWidget {
   static const double avatarSize = 48;
@@ -614,8 +614,9 @@ class _HomeScreenState extends State<HomeScreen>
   }
 
   void _handleCreateStory() {
-    // TODO: Navigate to gallery-only story creation screen.
-    debugPrint('Create Story tapped.');
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => const CreateStoryScreen()));
   }
 
   void _toggleCreateMenu() {
@@ -699,7 +700,8 @@ class _HomeScreenState extends State<HomeScreen>
     final peer = resolvedPeer;
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => ChatRoomScreen(peer: peer, initialChatId: thread.chatId),
+        builder: (_) =>
+            ChatRoomScreen(peer: peer, initialChatId: thread.chatId),
       ),
     );
   }
@@ -793,8 +795,7 @@ class _HomeScreenState extends State<HomeScreen>
   Future<void> _confirmAndDeleteChat(String chatId, String displayName) async {
     final confirmed = await _showConfirmDialog(
       title: 'Delete chat with $displayName?',
-      message:
-          'This removes the conversation from your chat list only. It will reappear if a new message is sent.',
+      message: 'This removes the conversation from your chat list only. It will reappear if a new message is sent.',
       confirmLabel: 'Delete',
     );
     if (confirmed != true || !mounted) return;
@@ -815,8 +816,7 @@ class _HomeScreenState extends State<HomeScreen>
 
     final confirmed = await _showConfirmDialog(
       title: 'Block $displayName?',
-      message:
-          'They will no longer appear in your chats or search results. You can unblock them later in Privacy settings.',
+      message: 'They will no longer appear in your chats or search results. You can unblock them later in Privacy settings.',
       confirmLabel: 'Block',
     );
     if (confirmed != true || !mounted) return;
@@ -973,7 +973,9 @@ class _HomeScreenState extends State<HomeScreen>
       stream: _blockedUidsStream,
       builder: (context, blockedSnapshot) {
         if (blockedSnapshot.hasError) {
-          debugPrint('Home blockedUsers stream error: ${blockedSnapshot.error}');
+          debugPrint(
+            'Home blockedUsers stream error: ${blockedSnapshot.error}',
+          );
         }
         final blockedUids = blockedSnapshot.data ?? const <String>{};
 
@@ -1111,17 +1113,18 @@ class _HomeScreenState extends State<HomeScreen>
                 final requests = filtered
                     .where((t) => t.isIncomingRequest(currentUid))
                     .toList();
-                final regularChats = filtered
-                    .where((t) => !t.isIncomingRequest(currentUid))
-                    .toList()
-                  ..sort((a, b) {
-                    final aPinned =
-                        (prefs[a.chatId] ?? ChatPreference.empty).isPinned;
-                    final bPinned =
-                        (prefs[b.chatId] ?? ChatPreference.empty).isPinned;
-                    if (aPinned != bPinned) return aPinned ? -1 : 1;
-                    return 0;
-                  });
+                final regularChats =
+                    filtered
+                        .where((t) => !t.isIncomingRequest(currentUid))
+                        .toList()
+                      ..sort((a, b) {
+                        final aPinned =
+                            (prefs[a.chatId] ?? ChatPreference.empty).isPinned;
+                        final bPinned =
+                            (prefs[b.chatId] ?? ChatPreference.empty).isPinned;
+                        if (aPinned != bPinned) return aPinned ? -1 : 1;
+                        return 0;
+                      });
 
                 return ListView(
                   keyboardDismissBehavior:
@@ -1196,9 +1199,7 @@ class _HomeScreenState extends State<HomeScreen>
               ),
             ),
             Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.lg,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
               child: AppSearchBar(
                 controller: _searchController,
                 hintText: 'Search people',

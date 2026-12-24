@@ -9,6 +9,8 @@ import '../../../shared/utils/app_snackbar.dart';
 import '../../../shared/widgets/atoms/app_avatar.dart';
 import '../../../shared/widgets/atoms/app_status_dot.dart';
 import '../../../shared/widgets/atoms/app_top_bar.dart';
+import '../../friends/models/friend_entry.dart';
+import '../../friends/services/friends_service.dart';
 import '../../profile/models/support_ticket.dart';
 import '../../profile/models/user_profile.dart';
 import '../../profile/screens/report_problem_screen.dart';
@@ -41,6 +43,7 @@ class ChatInfoScreen extends StatefulWidget {
 
 class _ChatInfoScreenState extends State<ChatInfoScreen> {
   final ChatService _chatService = ChatService();
+  final FriendsService _friendsService = FriendsService();
   final ProfileService _profileService = ProfileService();
 
   late final String? _currentUid;
@@ -48,6 +51,7 @@ class _ChatInfoScreenState extends State<ChatInfoScreen> {
   late final Stream<ChatThread?> _chatThreadStream;
   late final Stream<ChatPreference> _chatPrefStream;
   late final Stream<bool> _isBlockedStream;
+  late final Stream<FriendRelationship> _friendRelationshipStream;
 
   bool? _pendingMuted;
   bool? _pendingPinned;
@@ -61,6 +65,9 @@ class _ChatInfoScreenState extends State<ChatInfoScreen> {
     _chatThreadStream = _chatService.streamChatThread(widget.chatId);
     _chatPrefStream = _chatService.streamChatPreference(widget.chatId);
     _isBlockedStream = _chatService.streamIsPeerBlocked(widget.peer.uid);
+    _friendRelationshipStream = _friendsService.streamFriendRelationship(
+      widget.peer.uid,
+    );
   }
 
   void _openSearch(
@@ -440,213 +447,243 @@ class _ChatInfoScreenState extends State<ChatInfoScreen> {
                                   final isBlocked =
                                       blockedSnapshot.data ?? false;
 
-                                  return SingleChildScrollView(
-                                    physics: const ClampingScrollPhysics(),
-                                    padding: const EdgeInsets.fromLTRB(
-                                      AppSpacing.lg,
-                                      AppSpacing.xl,
-                                      AppSpacing.lg,
-                                      AppSpacing.xl,
-                                    ),
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.stretch,
-                                      children: [
-                                        _PeerInfoHeader(
-                                          peer: peer,
-                                          nickname: peerNickname,
-                                          theme: theme,
-                                          isBlocked: isBlocked,
-                                          statusPillLabel: statusLabel,
+                                  return StreamBuilder<FriendRelationship>(
+                                    stream: _friendRelationshipStream,
+                                    builder: (context, friendSnapshot) {
+                                      final friendRelationship =
+                                          friendSnapshot.data;
+
+                                      return SingleChildScrollView(
+                                        physics: const ClampingScrollPhysics(),
+                                        padding: const EdgeInsets.fromLTRB(
+                                          AppSpacing.lg,
+                                          AppSpacing.xl,
+                                          AppSpacing.lg,
+                                          AppSpacing.xl,
                                         ),
-                                        const SizedBox(height: AppSpacing.lg),
-                                        _QuickActionsRow(
-                                          theme: theme,
-                                          isMuted: isMuted,
-                                          isPinned: isPinned,
-                                          isBusy: _isMutatingAction,
-                                          onSearchTap: () => _openSearch(
-                                            peer,
-                                            peerNickname: peerNickname,
-                                            theme: theme,
-                                          ),
-                                          onMuteTap: () =>
-                                              _handleToggleMuted(!isMuted),
-                                          onPinTap: () =>
-                                              _handleTogglePinned(!isPinned),
-                                        ),
-                                        if (peer.username.trim().isNotEmpty ||
-                                            peer.bio.trim().isNotEmpty) ...[
-                                          const SizedBox(height: AppSpacing.lg),
-                                          ProfileSectionCard(
-                                            title: 'About',
-                                            children: [
-                                              if (peer.username
-                                                  .trim()
-                                                  .isNotEmpty)
-                                                ProfileSettingsTile(
-                                                  title: 'Username',
-                                                  subtitle: peer.handle,
-                                                  onTap: () =>
-                                                      _copyHandle(peer),
-                                                  trailing: Icon(
-                                                    Icons.copy_rounded,
-                                                    size: 19,
-                                                    color: palette.chevron,
-                                                  ),
-                                                ),
-                                              if (peer.bio.trim().isNotEmpty)
-                                                ProfileSettingsTile(
-                                                  title: 'Bio',
-                                                  subtitle: peer.bio.trim(),
-                                                  trailing:
-                                                      const SizedBox.shrink(),
-                                                ),
-                                            ],
-                                          ),
-                                        ],
-                                        const SizedBox(height: AppSpacing.lg),
-                                        ProfileSectionCard(
-                                          title: 'Customization',
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.stretch,
                                           children: [
-                                            ProfileSettingsTile(
-                                              title: 'Theme',
-                                              subtitle: theme.label,
-                                              onTap: () => _openThemePicker(
-                                                currentTheme: theme,
-                                                peerDisplayName:
-                                                    displayPeerName,
-                                              ),
-                                              trailing: Row(
-                                                mainAxisSize: MainAxisSize.min,
-                                                children: [
-                                                  Container(
-                                                    width: 24,
-                                                    height: 24,
-                                                    decoration: BoxDecoration(
-                                                      shape: BoxShape.circle,
-                                                      gradient: theme
-                                                          .resolveSwatchGradient(
-                                                            palette,
-                                                          ),
-                                                      border: Border.all(
-                                                        color:
-                                                            palette.cardBorder,
-                                                      ),
-                                                    ),
-                                                  ),
-                                                  const SizedBox(
-                                                    width: AppSpacing.sm,
-                                                  ),
-                                                  Icon(
-                                                    Icons.chevron_right_rounded,
-                                                    size: 22,
-                                                    color: palette.chevron,
-                                                  ),
-                                                ],
-                                              ),
+                                            _PeerInfoHeader(
+                                              peer: peer,
+                                              nickname: peerNickname,
+                                              theme: theme,
+                                              isBlocked: isBlocked,
+                                              friendRelationship:
+                                                  friendRelationship,
+                                              statusPillLabel: statusLabel,
                                             ),
-                                            ProfileSettingsTile(
-                                              title: 'Nicknames',
-                                              subtitle: _nicknameSummary(
-                                                thread,
-                                                peer,
-                                              ),
-                                              onTap: () => _openNicknames(
-                                                peer: peer,
-                                                thread: thread,
-                                              ),
+                                            const SizedBox(
+                                              height: AppSpacing.lg,
                                             ),
-                                          ],
-                                        ),
-                                        const SizedBox(height: AppSpacing.lg),
-                                        ProfileSectionCard(
-                                          title: 'Conversation',
-                                          children: [
-                                            ProfileSettingsTile(
-                                              title: 'Search in conversation',
-                                              subtitle:
-                                                  'Find messages by keyword',
-                                              onTap: () => _openSearch(
+                                            _QuickActionsRow(
+                                              theme: theme,
+                                              isMuted: isMuted,
+                                              isPinned: isPinned,
+                                              isBusy: _isMutatingAction,
+                                              onSearchTap: () => _openSearch(
                                                 peer,
                                                 peerNickname: peerNickname,
                                                 theme: theme,
                                               ),
+                                              onMuteTap: () =>
+                                                  _handleToggleMuted(!isMuted),
+                                              onPinTap: () =>
+                                                  _handleTogglePinned(
+                                                    !isPinned,
+                                                  ),
                                             ),
-                                            PrivacySwitchTile(
-                                              title: 'Mute notifications',
-                                              subtitle: isMuted
-                                                  ? 'Alerts are silenced for this chat'
-                                                  : 'Receive alerts for new messages',
-                                              value: isMuted,
-                                              onChanged: _isMutatingAction
-                                                  ? null
-                                                  : _handleToggleMuted,
+                                            if (peer.username
+                                                    .trim()
+                                                    .isNotEmpty ||
+                                                peer.bio.trim().isNotEmpty) ...[
+                                              const SizedBox(
+                                                height: AppSpacing.lg,
+                                              ),
+                                              ProfileSectionCard(
+                                                title: 'About',
+                                                children: [
+                                                  if (peer.username
+                                                      .trim()
+                                                      .isNotEmpty)
+                                                    ProfileSettingsTile(
+                                                      title: 'Username',
+                                                      subtitle: peer.handle,
+                                                      onTap: () =>
+                                                          _copyHandle(peer),
+                                                      trailing: Icon(
+                                                        Icons.copy_rounded,
+                                                        size: 19,
+                                                        color: palette.chevron,
+                                                      ),
+                                                    ),
+                                                  if (peer.bio
+                                                      .trim()
+                                                      .isNotEmpty)
+                                                    ProfileSettingsTile(
+                                                      title: 'Bio',
+                                                      subtitle: peer.bio.trim(),
+                                                      trailing:
+                                                          const SizedBox.shrink(),
+                                                    ),
+                                                ],
+                                              ),
+                                            ],
+                                            const SizedBox(
+                                              height: AppSpacing.lg,
                                             ),
-                                            PrivacySwitchTile(
-                                              title: 'Pin chat',
-                                              subtitle: isPinned
-                                                  ? 'Pinned to the top of your inbox'
-                                                  : 'Keep this chat at the top',
-                                              value: isPinned,
-                                              onChanged: _isMutatingAction
-                                                  ? null
-                                                  : _handleTogglePinned,
+                                            ProfileSectionCard(
+                                              title: 'Customization',
+                                              children: [
+                                                ProfileSettingsTile(
+                                                  title: 'Theme',
+                                                  subtitle: theme.label,
+                                                  onTap: () => _openThemePicker(
+                                                    currentTheme: theme,
+                                                    peerDisplayName:
+                                                        displayPeerName,
+                                                  ),
+                                                  trailing: Row(
+                                                    mainAxisSize:
+                                                        MainAxisSize.min,
+                                                    children: [
+                                                      Container(
+                                                        width: 24,
+                                                        height: 24,
+                                                        decoration: BoxDecoration(
+                                                          shape:
+                                                              BoxShape.circle,
+                                                          gradient: theme
+                                                              .resolveSwatchGradient(
+                                                                palette,
+                                                              ),
+                                                          border: Border.all(
+                                                            color: palette
+                                                                .cardBorder,
+                                                          ),
+                                                        ),
+                                                      ),
+                                                      const SizedBox(
+                                                        width: AppSpacing.sm,
+                                                      ),
+                                                      Icon(
+                                                        Icons
+                                                            .chevron_right_rounded,
+                                                        size: 22,
+                                                        color: palette.chevron,
+                                                      ),
+                                                    ],
+                                                  ),
+                                                ),
+                                                ProfileSettingsTile(
+                                                  title: 'Nicknames',
+                                                  subtitle: _nicknameSummary(
+                                                    thread,
+                                                    peer,
+                                                  ),
+                                                  onTap: () => _openNicknames(
+                                                    peer: peer,
+                                                    thread: thread,
+                                                  ),
+                                                ),
+                                              ],
                                             ),
-                                            ProfileSettingsTile(
-                                              title: 'Mark as unread',
-                                              subtitle: 'Show an unread badge in your inbox',
-                                              onTap: _isMutatingAction
-                                                  ? null
-                                                  : _handleMarkUnread,
+                                            const SizedBox(
+                                              height: AppSpacing.lg,
+                                            ),
+                                            ProfileSectionCard(
+                                              title: 'Conversation',
+                                              children: [
+                                                ProfileSettingsTile(
+                                                  title:
+                                                      'Search in conversation',
+                                                  subtitle: 'Find messages by keyword',
+                                                  onTap: () => _openSearch(
+                                                    peer,
+                                                    peerNickname: peerNickname,
+                                                    theme: theme,
+                                                  ),
+                                                ),
+                                                PrivacySwitchTile(
+                                                  title: 'Mute notifications',
+                                                  subtitle: isMuted
+                                                      ? 'Alerts are silenced for this chat'
+                                                      : 'Receive alerts for new messages',
+                                                  value: isMuted,
+                                                  onChanged: _isMutatingAction
+                                                      ? null
+                                                      : _handleToggleMuted,
+                                                ),
+                                                PrivacySwitchTile(
+                                                  title: 'Pin chat',
+                                                  subtitle: isPinned
+                                                      ? 'Pinned to the top of your inbox'
+                                                      : 'Keep this chat at the top',
+                                                  value: isPinned,
+                                                  onChanged: _isMutatingAction
+                                                      ? null
+                                                      : _handleTogglePinned,
+                                                ),
+                                                ProfileSettingsTile(
+                                                  title: 'Mark as unread',
+                                                  subtitle: 'Show an unread badge in your inbox',
+                                                  onTap: _isMutatingAction
+                                                      ? null
+                                                      : _handleMarkUnread,
+                                                ),
+                                              ],
+                                            ),
+                                            const SizedBox(
+                                              height: AppSpacing.lg,
+                                            ),
+                                            ProfileSectionCard(
+                                              title: 'Privacy & Support',
+                                              children: [
+                                                _ChatActionTile(
+                                                  icon: isBlocked
+                                                      ? Icons
+                                                            .check_circle_outline_rounded
+                                                      : Icons.block_rounded,
+                                                  title: isBlocked
+                                                      ? 'Unblock ${peer.displayName}'
+                                                      : 'Block ${peer.displayName}',
+                                                  subtitle: isBlocked
+                                                      ? 'Allow messages from this person again'
+                                                      : 'Stop receiving messages from this person',
+                                                  isDestructive: !isBlocked,
+                                                  onTap: _isMutatingAction
+                                                      ? null
+                                                      : () =>
+                                                            _handleToggleBlock(
+                                                              peer,
+                                                              isBlocked,
+                                                            ),
+                                                ),
+                                                _ChatActionTile(
+                                                  icon: Icons.flag_outlined,
+                                                  title: 'Report conversation',
+                                                  subtitle: 'Submit a privacy or safety report',
+                                                  onTap: _openReport,
+                                                ),
+                                                _ChatActionTile(
+                                                  icon: Icons
+                                                      .delete_outline_rounded,
+                                                  title: 'Delete chat',
+                                                  subtitle: 'Remove from your list until a new message arrives',
+                                                  isDestructive: true,
+                                                  onTap: _isMutatingAction
+                                                      ? null
+                                                      : () => _handleDeleteChat(
+                                                          displayPeerName,
+                                                        ),
+                                                ),
+                                              ],
                                             ),
                                           ],
                                         ),
-                                        const SizedBox(height: AppSpacing.lg),
-                                        ProfileSectionCard(
-                                          title: 'Privacy & Support',
-                                          children: [
-                                            _ChatActionTile(
-                                              icon: isBlocked
-                                                  ? Icons
-                                                        .check_circle_outline_rounded
-                                                  : Icons.block_rounded,
-                                              title: isBlocked
-                                                  ? 'Unblock ${peer.displayName}'
-                                                  : 'Block ${peer.displayName}',
-                                              subtitle: isBlocked
-                                                  ? 'Allow messages from this person again'
-                                                  : 'Stop receiving messages from this person',
-                                              isDestructive: !isBlocked,
-                                              onTap: _isMutatingAction
-                                                  ? null
-                                                  : () => _handleToggleBlock(
-                                                      peer,
-                                                      isBlocked,
-                                                    ),
-                                            ),
-                                            _ChatActionTile(
-                                              icon: Icons.flag_outlined,
-                                              title: 'Report conversation',
-                                              subtitle: 'Submit a privacy or safety report',
-                                              onTap: _openReport,
-                                            ),
-                                            _ChatActionTile(
-                                              icon:
-                                                  Icons.delete_outline_rounded,
-                                              title: 'Delete chat',
-                                              subtitle: 'Remove from your list until a new message arrives',
-                                              isDestructive: true,
-                                              onTap: _isMutatingAction
-                                                  ? null
-                                                  : () => _handleDeleteChat(
-                                                      displayPeerName,
-                                                    ),
-                                            ),
-                                          ],
-                                        ),
-                                      ],
-                                    ),
+                                      );
+                                    },
                                   );
                                 },
                               );
@@ -672,6 +709,7 @@ class _PeerInfoHeader extends StatelessWidget {
     this.nickname,
     required this.theme,
     required this.isBlocked,
+    this.friendRelationship,
     this.statusPillLabel,
   });
 
@@ -679,6 +717,7 @@ class _PeerInfoHeader extends StatelessWidget {
   final String? nickname;
   final ChatThemeOption theme;
   final bool isBlocked;
+  final FriendRelationship? friendRelationship;
   final String? statusPillLabel;
 
   @override
@@ -749,28 +788,113 @@ class _PeerInfoHeader extends StatelessWidget {
           overflow: TextOverflow.ellipsis,
           style: AppTextStyles.profileHandle.copyWith(color: statusColor),
         ),
-        if (statusPillLabel != null) ...[
+        if (friendRelationship != null || statusPillLabel != null) ...[
           const SizedBox(height: AppSpacing.sm),
-          Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.s12,
-              vertical: 4,
-            ),
-            decoration: BoxDecoration(
-              color: accent.withValues(alpha: 0.14),
-              borderRadius: BorderRadius.circular(100),
-              border: Border.all(color: accent.withValues(alpha: 0.35)),
-            ),
-            child: Text(
-              statusPillLabel!,
-              style: AppTextStyles.captionMuted.copyWith(
-                color: accentFg,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
+          Wrap(
+            alignment: WrapAlignment.center,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.xs,
+            children: [
+              if (friendRelationship != null)
+                _FriendStatusTag(relationship: friendRelationship!),
+              if (statusPillLabel != null)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.s12,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: accent.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(100),
+                    border: Border.all(color: accent.withValues(alpha: 0.35)),
+                  ),
+                  child: Text(
+                    statusPillLabel!,
+                    style: AppTextStyles.captionMuted.copyWith(
+                      color: accentFg,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+            ],
           ),
         ],
       ],
+    );
+  }
+}
+
+class _FriendStatusTag extends StatelessWidget {
+  const _FriendStatusTag({required this.relationship});
+
+  final FriendRelationship relationship;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+
+    final (
+      IconData icon,
+      String label,
+      Color bg,
+      Color border,
+      Color fg,
+    ) = switch (relationship) {
+      FriendRelationship.friends => (
+        Icons.check_rounded,
+        'Friends',
+        palette.success.withValues(alpha: 0.14),
+        palette.success.withValues(alpha: 0.35),
+        palette.success,
+      ),
+      FriendRelationship.outgoingPending => (
+        Icons.hourglass_top_rounded,
+        'Friend request sent',
+        palette.link.withValues(alpha: 0.12),
+        palette.link.withValues(alpha: 0.35),
+        palette.link,
+      ),
+      FriendRelationship.incomingPending => (
+        Icons.person_add_alt_1_rounded,
+        'Friend request pending',
+        palette.link.withValues(alpha: 0.12),
+        palette.link.withValues(alpha: 0.35),
+        palette.link,
+      ),
+      FriendRelationship.none => (
+        Icons.person_outline_rounded,
+        'Not friends yet',
+        palette.searchFill,
+        palette.cardBorder,
+        palette.textSecondary,
+      ),
+    };
+
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.s12,
+        vertical: 4,
+      ),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(100),
+        border: Border.all(color: border),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 14, color: fg),
+          const SizedBox(width: 4),
+          Text(
+            label,
+            style: AppTextStyles.captionMuted.copyWith(
+              color: fg,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

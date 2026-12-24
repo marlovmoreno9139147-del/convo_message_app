@@ -24,7 +24,10 @@ import '../widgets/friend_time_formatter.dart';
 import '../widgets/friends_header.dart';
 import '../widgets/friends_status_view.dart';
 import '../widgets/online_friends_strip.dart';
+import '../widgets/story/muted_stories_sheet.dart';
+import '../widgets/story/story_viewers_sheet.dart';
 import '../widgets/story_grid_card.dart';
+import 'create_story_screen.dart';
 import 'find_friends_screen.dart';
 import 'story_viewer_screen.dart';
 
@@ -65,6 +68,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
   late final Stream<UserProfile?>? _myProfileStream;
   late final Stream<List<FriendEntry>> _friendsStream;
   late final Stream<Set<String>> _blockedUidsStream;
+  late final Stream<Set<String>> _mutedStoryUidsStream;
   late final Stream<List<FriendRequest>> _incomingRequestsStream;
   late final Stream<List<FriendRequest>> _outgoingRequestsStream;
   late final Stream<List<StoryItem>> _storiesStream;
@@ -88,11 +92,13 @@ class _FriendsScreenState extends State<FriendsScreen> {
         : null;
     _friendsStream = _friendsService.streamFriends();
     _blockedUidsStream = _friendsService.streamBlockedUids();
+    _mutedStoryUidsStream = _friendsService.streamMutedStoryUids();
     _incomingRequestsStream = _friendsService.streamIncomingRequests();
     _outgoingRequestsStream = _friendsService.streamOutgoingRequests();
     _storiesStream = _friendsService.streamActiveStories();
 
     _friendsSub = _friendsStream.listen(_syncPresenceListener);
+    _friendsService.cleanupExpiredOwnStories();
   }
 
   @override
@@ -148,11 +154,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
         minimumSize: Size.zero,
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
       ),
-      icon: Icon(
-        Icons.person_add_alt_1_rounded,
-        size: 16,
-        color: palette.link,
-      ),
+      icon: Icon(Icons.person_add_alt_1_rounded, size: 16, color: palette.link),
       label: Text(
         'Add friends',
         style: AppTextStyles.toggleLabel.copyWith(
@@ -182,6 +184,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
     required List<StoryItem> allStories,
     required Set<String> friendUids,
     required Set<String> blockedUids,
+    required Set<String> mutedStoryUids,
   }) {
     final uid = _currentUid;
     final byAuthor = <String, List<StoryItem>>{};
@@ -189,6 +192,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
     for (final story in allStories) {
       if (blockedUids.contains(story.authorUid)) continue;
       final isMine = uid != null && story.authorUid == uid;
+      if (!isMine && mutedStoryUids.contains(story.authorUid)) continue;
       if (!isMine && !friendUids.contains(story.authorUid)) continue;
       if (!isMine && !_matchesQuery(story.authorName)) continue;
 
@@ -201,7 +205,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
       final presence = _presenceMap[authorUid];
       final latest = items.last;
       final hasUnseen =
-          uid != null && items.any((item) => !item.isViewedBy(uid));
+          !isMine && uid != null && items.any((item) => !item.isViewedBy(uid));
 
       groups.add(
         StoryGroup(
@@ -388,10 +392,83 @@ class _FriendsScreenState extends State<FriendsScreen> {
       widget.onAddStoryTap!();
       return;
     }
-    AppSnackBar.showSuccess(
-      context,
-      'Connect your gallery-only story creation screen to onAddStoryTap.',
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => CreateStoryScreen(friendsService: _friendsService),
+      ),
     );
+  }
+
+  void _openMutedStoriesSheet() {
+    MutedStoriesSheet.show(context, friendsService: _friendsService);
+  }
+
+  Future<void> _confirmMuteStoryAuthor(StoryGroup group) async {
+    final firstName = firstNameOf(group.authorName);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        final palette = dialogContext.palette;
+        return AlertDialog(
+          backgroundColor: palette.cardBg,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
+            side: BorderSide(color: palette.cardBorder),
+          ),
+          title: Text(
+            "Mute $firstName's stories?",
+            style: AppTextStyles.settingsTitle.copyWith(
+              color: palette.textPrimary,
+            ),
+          ),
+          content: Text(
+            "You won't see ${group.authorName}'s stories in your Stories feed until you unmute them.",
+            style: AppTextStyles.settingsSubtitle.copyWith(
+              color: palette.textSecondary,
+              height: 1.4,
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: Text(
+                'Cancel',
+                style: AppTextStyles.toggleLabel.copyWith(
+                  color: palette.textSecondary,
+                ),
+              ),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: Text(
+                'Mute',
+                style: AppTextStyles.toggleLabel.copyWith(
+                  color: palette.dangerText,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirmed != true || !mounted) return;
+    try {
+      await _friendsService.muteStoryAuthor(
+        authorUid: group.authorUid,
+        displayName: group.authorName,
+        photoUrl: group.authorPhotoUrl,
+      );
+      if (!mounted) return;
+      AppSnackBar.showSuccess(context, "$firstName's stories are muted.");
+    } on FriendsFailure catch (e) {
+      if (!mounted) return;
+      AppSnackBar.showError(context, e.message);
+    } catch (_) {
+      if (!mounted) return;
+      AppSnackBar.showError(context, 'Could not mute stories.');
+    }
   }
 
   void _showFriendOptionsSheet(FriendEntry friend) {
@@ -507,7 +584,37 @@ class _FriendsScreenState extends State<FriendsScreen> {
                 _openStoryViewer(group);
               },
             ),
-            if (group.isMine)
+            if (group.isMine) ...[
+              ListTile(
+                leading: Icon(
+                  Icons.people_outline_rounded,
+                  color: palette.textPrimary,
+                ),
+                title: Text(
+                  'Viewers (${group.latest.totalViews})',
+                  style: AppTextStyles.settingsTitle.copyWith(
+                    color: palette.textPrimary,
+                  ),
+                ),
+                onTap: () {
+                  Navigator.of(sheetContext).pop();
+                  StoryViewersSheet.show(
+                    context,
+                    story: group.latest,
+                    friendsService: _friendsService,
+                    onDeleteTap: () async {
+                      try {
+                        await _friendsService.deleteStory(group.latest.id);
+                        if (!mounted) return;
+                        AppSnackBar.showSuccess(context, 'Story deleted.');
+                      } on FriendsFailure catch (e) {
+                        if (!mounted) return;
+                        AppSnackBar.showError(context, e.message);
+                      }
+                    },
+                  );
+                },
+              ),
               ListTile(
                 leading: Icon(
                   Icons.delete_outline_rounded,
@@ -530,40 +637,58 @@ class _FriendsScreenState extends State<FriendsScreen> {
                     AppSnackBar.showError(context, e.message);
                   }
                 },
-              )
-            else if (friendMatch != null) ...[
+              ),
+            ] else ...[
               ListTile(
                 leading: Icon(
-                  Icons.chat_bubble_outline_rounded,
+                  Icons.notifications_off_outlined,
                   color: palette.textPrimary,
                 ),
                 title: Text(
-                  'Message ${firstNameOf(group.authorName)}',
+                  "Mute ${firstNameOf(group.authorName)}'s stories",
                   style: AppTextStyles.settingsTitle.copyWith(
                     color: palette.textPrimary,
                   ),
                 ),
                 onTap: () {
                   Navigator.of(sheetContext).pop();
-                  _openChatWithFriend(friendMatch!);
+                  _confirmMuteStoryAuthor(group);
                 },
               ),
-              ListTile(
-                leading: Icon(
-                  Icons.person_remove_outlined,
-                  color: palette.dangerText,
+              if (friendMatch != null) ...[
+                ListTile(
+                  leading: Icon(
+                    Icons.chat_bubble_outline_rounded,
+                    color: palette.textPrimary,
+                  ),
+                  title: Text(
+                    'Message ${firstNameOf(group.authorName)}',
+                    style: AppTextStyles.settingsTitle.copyWith(
+                      color: palette.textPrimary,
+                    ),
+                  ),
+                  onTap: () {
+                    Navigator.of(sheetContext).pop();
+                    _openChatWithFriend(friendMatch!);
+                  },
                 ),
-                title: Text(
-                  'Remove friend',
-                  style: AppTextStyles.settingsTitle.copyWith(
+                ListTile(
+                  leading: Icon(
+                    Icons.person_remove_outlined,
                     color: palette.dangerText,
                   ),
+                  title: Text(
+                    'Remove friend',
+                    style: AppTextStyles.settingsTitle.copyWith(
+                      color: palette.dangerText,
+                    ),
+                  ),
+                  onTap: () {
+                    Navigator.of(sheetContext).pop();
+                    _confirmRemoveFriend(friendMatch!);
+                  },
                 ),
-                onTap: () {
-                  Navigator.of(sheetContext).pop();
-                  _confirmRemoveFriend(friendMatch!);
-                },
-              ),
+              ],
             ],
             const SizedBox(height: AppSpacing.sm),
           ],
@@ -621,6 +746,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
     required List<OnlineFriendItem> onlineItems,
     required List<FriendRequest> incomingRequests,
     required List<StoryGroup> storyGroups,
+    required int mutedStoryCount,
   }) {
     final hasQuery = _query.trim().isNotEmpty;
 
@@ -662,6 +788,32 @@ class _FriendsScreenState extends State<FriendsScreen> {
                   ),
                 ),
               ),
+              if (mutedStoryCount > 0) ...[
+                TextButton.icon(
+                  onPressed: _openMutedStoriesSheet,
+                  style: TextButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.xs,
+                      vertical: 2,
+                    ),
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  icon: Icon(
+                    Icons.notifications_off_outlined,
+                    size: 15,
+                    color: palette.sectionLabel,
+                  ),
+                  label: Text(
+                    'Muted ($mutedStoryCount)',
+                    style: AppTextStyles.toggleLabel.copyWith(
+                      color: palette.sectionLabel,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+              ],
               TextButton.icon(
                 onPressed: _handleAddStory,
                 style: TextButton.styleFrom(
@@ -1025,154 +1177,183 @@ class _FriendsScreenState extends State<FriendsScreen> {
                                         )
                                         .toList();
 
-                                return StreamBuilder<List<StoryItem>>(
-                                  stream: _storiesStream,
-                                  initialData: const <StoryItem>[],
-                                  builder: (context, storiesSnap) {
-                                    final storyGroups = _groupStories(
-                                      allStories:
-                                          storiesSnap.data ??
-                                          const <StoryItem>[],
-                                      friendUids: friendUidSet,
-                                      blockedUids: blockedUids,
-                                    );
+                                return StreamBuilder<Set<String>>(
+                                  stream: _mutedStoryUidsStream,
+                                  initialData: const <String>{},
+                                  builder: (context, mutedSnap) {
+                                    final mutedStoryUids =
+                                        mutedSnap.data ?? const <String>{};
 
-                                    return Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.stretch,
-                                      children: [
-                                        FriendsHeader(
-                                          userPhotoUrl: myPhoto,
-                                          onProfileTap: widget.onProfileTap,
-                                        ),
-                                        Padding(
-                                          padding: const EdgeInsets.fromLTRB(
-                                            AppSpacing.lg,
-                                            AppSpacing.xs,
-                                            AppSpacing.lg,
-                                            AppSpacing.s12,
-                                          ),
-                                          child: AppSearchBar(
-                                            controller: _searchController,
-                                            hintText: 'Search people',
-                                            trailingIcon: _query.isNotEmpty
-                                                ? Icons.close_rounded
-                                                : Icons.qr_code_scanner_rounded,
-                                            trailingTooltip: _query.isNotEmpty
-                                                ? 'Clear search'
-                                                : 'Scan QR code',
-                                            onChanged: (value) =>
-                                                setState(() => _query = value),
-                                            onTrailingTap: _query.isNotEmpty
-                                                ? () {
-                                                    _searchController.clear();
-                                                    setState(() => _query = '');
-                                                  }
-                                                : widget.onQrTap,
-                                          ),
-                                        ),
-                                        SingleChildScrollView(
-                                          scrollDirection: Axis.horizontal,
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: AppSpacing.lg,
-                                          ),
-                                          child: Row(
-                                            children: [
-                                              AppFilterChip(
-                                                label:
-                                                    'All (${visibleFriends.length})',
-                                                isSelected:
-                                                    _activeTab ==
-                                                    _FriendsFilterTab.all,
-                                                onTap: () => setState(
-                                                  () => _activeTab =
-                                                      _FriendsFilterTab.all,
-                                                ),
-                                              ),
-                                              const SizedBox(
-                                                width: AppSpacing.sm,
-                                              ),
-                                              AppFilterChip(
-                                                label:
-                                                    'Online (${allOnlineItems.length})',
-                                                isSelected:
-                                                    _activeTab ==
-                                                    _FriendsFilterTab.online,
-                                                onTap: () => setState(
-                                                  () => _activeTab =
-                                                      _FriendsFilterTab.online,
-                                                ),
-                                              ),
-                                              const SizedBox(
-                                                width: AppSpacing.sm,
-                                              ),
-                                              AppFilterChip(
-                                                label:
-                                                    'Requests (${allIncoming.length})',
-                                                isSelected:
-                                                    _activeTab ==
-                                                    _FriendsFilterTab.requests,
-                                                onTap: () => setState(
-                                                  () => _activeTab =
-                                                      _FriendsFilterTab
-                                                          .requests,
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                        const SizedBox(height: AppSpacing.md),
-                                        Expanded(
-                                          child: isLoadingFriends
-                                              ? Center(
-                                                  child:
-                                                      CircularProgressIndicator(
-                                                        color: palette.primary,
-                                                      ),
-                                                )
-                                              : SingleChildScrollView(
-                                                  keyboardDismissBehavior:
-                                                      ScrollViewKeyboardDismissBehavior
-                                                          .onDrag,
-                                                  padding: EdgeInsets.only(
-                                                    bottom: widget
-                                                        .bottomNavigationClearance,
+                                    return StreamBuilder<List<StoryItem>>(
+                                      stream: _storiesStream,
+                                      initialData: const <StoryItem>[],
+                                      builder: (context, storiesSnap) {
+                                        final storyGroups = _groupStories(
+                                          allStories:
+                                              storiesSnap.data ??
+                                              const <StoryItem>[],
+                                          friendUids: friendUidSet,
+                                          blockedUids: blockedUids,
+                                          mutedStoryUids: mutedStoryUids,
+                                        );
+
+                                        return Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.stretch,
+                                          children: [
+                                            FriendsHeader(
+                                              userPhotoUrl: myPhoto,
+                                              onProfileTap: widget.onProfileTap,
+                                            ),
+                                            Padding(
+                                              padding:
+                                                  const EdgeInsets.fromLTRB(
+                                                    AppSpacing.lg,
+                                                    AppSpacing.xs,
+                                                    AppSpacing.lg,
+                                                    AppSpacing.s12,
                                                   ),
-                                                  child: switch (_activeTab) {
-                                                    _FriendsFilterTab.all =>
-                                                      _buildAllTabContent(
-                                                        palette: palette,
-                                                        userPhotoUrl: myPhoto,
-                                                        allFriends:
-                                                            visibleFriends,
-                                                        filteredFriends:
-                                                            filteredFriends,
-                                                        onlineItems:
-                                                            filteredOnlineItems,
-                                                        incomingRequests:
-                                                            filteredIncoming,
-                                                        storyGroups:
-                                                            storyGroups,
-                                                      ),
-                                                    _FriendsFilterTab.online =>
-                                                      _buildOnlineTabContent(
-                                                        palette: palette,
-                                                        onlineItems:
-                                                            filteredOnlineItems,
-                                                      ),
-                                                    _FriendsFilterTab
-                                                        .requests =>
-                                                      _buildRequestsTabContent(
-                                                        palette: palette,
-                                                        incoming:
-                                                            filteredIncoming,
-                                                        outgoing:
-                                                            filteredOutgoing,
-                                                      ),
-                                                  },
+                                              child: AppSearchBar(
+                                                controller: _searchController,
+                                                hintText: 'Search people',
+                                                trailingIcon: _query.isNotEmpty
+                                                    ? Icons.close_rounded
+                                                    : Icons
+                                                          .qr_code_scanner_rounded,
+                                                trailingTooltip:
+                                                    _query.isNotEmpty
+                                                    ? 'Clear search'
+                                                    : 'Scan QR code',
+                                                onChanged: (value) => setState(
+                                                  () => _query = value,
                                                 ),
-                                        ),
-                                      ],
+                                                onTrailingTap: _query.isNotEmpty
+                                                    ? () {
+                                                        _searchController
+                                                            .clear();
+                                                        setState(
+                                                          () => _query = '',
+                                                        );
+                                                      }
+                                                    : widget.onQrTap,
+                                              ),
+                                            ),
+                                            SingleChildScrollView(
+                                              scrollDirection: Axis.horizontal,
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: AppSpacing.lg,
+                                                  ),
+                                              child: Row(
+                                                children: [
+                                                  AppFilterChip(
+                                                    label:
+                                                        'All (${visibleFriends.length})',
+                                                    isSelected:
+                                                        _activeTab ==
+                                                        _FriendsFilterTab.all,
+                                                    onTap: () => setState(
+                                                      () => _activeTab =
+                                                          _FriendsFilterTab.all,
+                                                    ),
+                                                  ),
+                                                  const SizedBox(
+                                                    width: AppSpacing.sm,
+                                                  ),
+                                                  AppFilterChip(
+                                                    label:
+                                                        'Online (${allOnlineItems.length})',
+                                                    isSelected:
+                                                        _activeTab ==
+                                                        _FriendsFilterTab
+                                                            .online,
+                                                    onTap: () => setState(
+                                                      () => _activeTab =
+                                                          _FriendsFilterTab
+                                                              .online,
+                                                    ),
+                                                  ),
+                                                  const SizedBox(
+                                                    width: AppSpacing.sm,
+                                                  ),
+                                                  AppFilterChip(
+                                                    label:
+                                                        'Requests (${allIncoming.length})',
+                                                    isSelected:
+                                                        _activeTab ==
+                                                        _FriendsFilterTab
+                                                            .requests,
+                                                    onTap: () => setState(
+                                                      () => _activeTab =
+                                                          _FriendsFilterTab
+                                                              .requests,
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                            const SizedBox(
+                                              height: AppSpacing.md,
+                                            ),
+                                            Expanded(
+                                              child: isLoadingFriends
+                                                  ? Center(
+                                                      child:
+                                                          CircularProgressIndicator(
+                                                            color:
+                                                                palette.primary,
+                                                          ),
+                                                    )
+                                                  : SingleChildScrollView(
+                                                      keyboardDismissBehavior:
+                                                          ScrollViewKeyboardDismissBehavior
+                                                              .onDrag,
+                                                      padding: EdgeInsets.only(
+                                                        bottom: widget
+                                                            .bottomNavigationClearance,
+                                                      ),
+                                                      child: switch (_activeTab) {
+                                                        _FriendsFilterTab.all =>
+                                                          _buildAllTabContent(
+                                                            palette: palette,
+                                                            userPhotoUrl:
+                                                                myPhoto,
+                                                            allFriends:
+                                                                visibleFriends,
+                                                            filteredFriends:
+                                                                filteredFriends,
+                                                            onlineItems:
+                                                                filteredOnlineItems,
+                                                            incomingRequests:
+                                                                filteredIncoming,
+                                                            storyGroups:
+                                                                storyGroups,
+                                                            mutedStoryCount:
+                                                                mutedStoryUids
+                                                                    .length,
+                                                          ),
+                                                        _FriendsFilterTab
+                                                            .online =>
+                                                          _buildOnlineTabContent(
+                                                            palette: palette,
+                                                            onlineItems:
+                                                                filteredOnlineItems,
+                                                          ),
+                                                        _FriendsFilterTab
+                                                            .requests =>
+                                                          _buildRequestsTabContent(
+                                                            palette: palette,
+                                                            incoming:
+                                                                filteredIncoming,
+                                                            outgoing:
+                                                                filteredOutgoing,
+                                                          ),
+                                                      },
+                                                    ),
+                                            ),
+                                          ],
+                                        );
+                                      },
                                     );
                                   },
                                 );

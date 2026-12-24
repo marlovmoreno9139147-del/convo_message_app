@@ -27,3 +27,12 @@ String firstNameOf(String displayName) {
   if (trimmed.isEmpty) return 'Friend';
   return trimmed.split(RegExp(r'\s+')).first;
 }
+
+String formatStoryExpiry(DateTime? expiresAt) {
+  if (expiresAt == null) return 'Expires in 24h';
+  final remaining = expiresAt.difference(DateTime.now());
+  if (remaining.isNegative || remaining.inSeconds <= 0) return 'Expired';
+  if (remaining.inHours >= 1) return 'Expires in ${remaining.inHours}h';
+  if (remaining.inMinutes >= 1) return 'Expires in ${remaining.inMinutes}m';
+  return 'Expiring soon';
+}

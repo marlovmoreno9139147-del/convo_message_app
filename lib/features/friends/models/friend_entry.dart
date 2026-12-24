@@ -1,5 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+enum FriendRelationship { none, outgoingPending, incomingPending, friends }
+
 class FriendEntry {
   const FriendEntry({
     required this.uid,
