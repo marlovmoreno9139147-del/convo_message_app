@@ -99,6 +99,7 @@ class StoriesStrip extends StatelessWidget {
                   user.displayName,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
                   style: AppTextStyles.storyLabel.copyWith(
                     color: palette.textPrimary,
                   ),

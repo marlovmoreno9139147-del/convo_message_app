@@ -17,8 +17,12 @@ import '../../chat/models/chat_thread.dart';
 import '../../chat/screens/chat_room_screen.dart';
 import '../../chat/screens/new_chat_screen.dart';
 import '../../chat/services/chat_service.dart';
+import '../../friends/models/friend_entry.dart';
 import '../../friends/screens/create_story_screen.dart';
 import '../../friends/screens/friends_screen.dart';
+import '../../friends/services/friends_service.dart';
+import '../../friends/widgets/friend_time_formatter.dart';
+import '../../notifications/screens/notifications_screen.dart';
 import '../../profile/models/user_profile.dart';
 import '../../profile/screens/profile_screen.dart';
 import '../../profile/screens/qr_code_screen.dart';
@@ -439,6 +443,7 @@ class _HomeScreenState extends State<HomeScreen>
   final AuthService _authService = AuthService();
   final ProfileService _profileService = ProfileService();
   final ChatService _chatService = ChatService();
+  final FriendsService _friendsService = FriendsService();
   final TextEditingController _searchController = TextEditingController();
 
   late final AnimationController _createMenuController;
@@ -451,6 +456,14 @@ class _HomeScreenState extends State<HomeScreen>
   Stream<List<ChatThread>>? _chatsStream;
   Stream<Set<String>>? _blockedUidsStream;
   Stream<Map<String, ChatPreference>>? _chatPrefsStream;
+  StreamSubscription<List<FriendEntry>>? _friendsSub;
+  StreamSubscription<Map<String, FriendPresence>>? _presenceSub;
+  StreamSubscription<Set<String>>? _blockedForPresenceSub;
+
+  String _trackedPresenceKey = '';
+  List<FriendEntry> _friendsList = const [];
+  Map<String, FriendPresence> _presenceMap = const {};
+  Set<String> _blockedUidsForOnline = const {};
 
   ChatFilter _selectedFilter = ChatFilter.all;
   int _selectedNavIndex = 0;
@@ -460,8 +473,77 @@ class _HomeScreenState extends State<HomeScreen>
   String? _openingChatId;
   String? _lastDebugKey;
 
-  // Left intentionally empty until wired to Firestore friends & presence.
-  final List<OnlineUser> _onlineUsers = const [];
+  List<OnlineUser> get _onlineUsers {
+    final items = <OnlineUser>[];
+    for (final friend in _friendsList) {
+      if (_blockedUidsForOnline.contains(friend.uid)) continue;
+      final presence = _presenceMap[friend.uid];
+      if (presence == null || !presence.isVisibleOnline) continue;
+
+      final fullName = presence.displayName.trim().isNotEmpty
+          ? presence.displayName
+          : friend.displayName;
+      final photoUrl = presence.hasPhoto
+          ? presence.photoUrl
+          : (friend.hasPhoto ? friend.photoUrl : null);
+
+      items.add(
+        OnlineUser(
+          uid: friend.uid,
+          displayName: firstNameOf(fullName),
+          photoUrl: photoUrl,
+        ),
+      );
+    }
+    items.sort(
+      (a, b) =>
+          a.displayName.toLowerCase().compareTo(b.displayName.toLowerCase()),
+    );
+    return items;
+  }
+
+  void _syncPresenceListener(List<FriendEntry> friends) {
+    _friendsList = friends;
+    final sortedIds = friends.map((f) => f.uid).toSet().toList()..sort();
+    final key = sortedIds.join(',');
+    if (key == _trackedPresenceKey) {
+      if (mounted) setState(() {});
+      return;
+    }
+
+    _trackedPresenceKey = key;
+    _presenceSub?.cancel();
+
+    if (sortedIds.isEmpty) {
+      if (mounted) {
+        setState(() => _presenceMap = const <String, FriendPresence>{});
+      }
+      return;
+    }
+
+    _presenceSub = _friendsService.streamProfilesMap(sortedIds).listen(
+      (map) {
+        if (!mounted) return;
+        setState(() => _presenceMap = map);
+      },
+      onError: (_) {
+        // Keep last known map on transient stream errors.
+      },
+    );
+  }
+
+  void _cancelPresenceStreams() {
+    _friendsSub?.cancel();
+    _friendsSub = null;
+    _presenceSub?.cancel();
+    _presenceSub = null;
+    _blockedForPresenceSub?.cancel();
+    _blockedForPresenceSub = null;
+    _trackedPresenceKey = '';
+    _friendsList = const [];
+    _presenceMap = const {};
+    _blockedUidsForOnline = const {};
+  }
 
   void _ensureStreams() {
     final user = _authService.currentUser;
@@ -471,6 +553,7 @@ class _HomeScreenState extends State<HomeScreen>
       _chatsStream = null;
       _blockedUidsStream = null;
       _chatPrefsStream = null;
+      _cancelPresenceStreams();
       return;
     }
 
@@ -479,11 +562,23 @@ class _HomeScreenState extends State<HomeScreen>
         _chatsStream == null ||
         _blockedUidsStream == null ||
         _chatPrefsStream == null) {
+      _cancelPresenceStreams();
       _currentUser = user;
       _profileStream = _profileService.streamProfile(user.uid);
       _chatsStream = _chatService.streamUserChats();
       _blockedUidsStream = _chatService.streamBlockedUids();
       _chatPrefsStream = _chatService.streamChatPreferences();
+      _blockedForPresenceSub = _blockedUidsStream!.listen(
+        (blocked) {
+          if (!mounted) return;
+          setState(() => _blockedUidsForOnline = blocked);
+        },
+        onError: (_) {},
+      );
+      _friendsSub = _friendsService.streamFriends().listen(
+        _syncPresenceListener,
+        onError: (_) {},
+      );
     }
   }
 
@@ -528,6 +623,7 @@ class _HomeScreenState extends State<HomeScreen>
 
   @override
   void dispose() {
+    _cancelPresenceStreams();
     _scrimOpacity.dispose();
     _fabRotationCurve.dispose();
     _createMenuController.dispose();
@@ -611,6 +707,26 @@ class _HomeScreenState extends State<HomeScreen>
         builder: (_) => const QrCodeScreen(initialTabIndex: 1),
       ),
     );
+  }
+
+  Future<void> _handleOnlineUserTap(OnlineUser user) async {
+    try {
+      final profile = await _profileService
+          .streamProfile(user.uid)
+          .first
+          .timeout(const Duration(seconds: 6));
+      if (!mounted) return;
+      if (profile == null) {
+        AppSnackBar.showError(context, 'This profile is no longer available.');
+        return;
+      }
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => ChatRoomScreen(peer: profile)),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      AppSnackBar.showError(context, 'Could not open chat right now.');
+    }
   }
 
   void _handleCreateStory() {
@@ -1216,8 +1332,7 @@ class _HomeScreenState extends State<HomeScreen>
               currentUserPhotoUrl: photoUrl,
               onlineUsers: _onlineUsers,
               onCreateStory: _handleCreateStory,
-              onUserTap: (user) =>
-                  debugPrint('Online user tapped: ${user.uid}'),
+              onUserTap: _handleOnlineUserTap,
             ),
             const SizedBox(height: AppSpacing.sm),
             FilterChipsRow(
@@ -1231,39 +1346,6 @@ class _HomeScreenState extends State<HomeScreen>
           ],
         );
       },
-    );
-  }
-
-  Widget _buildNotificationsPlaceholder(ConvoPalette palette) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.only(bottom: 100),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.notifications_none_rounded,
-              size: 40,
-              color: palette.textMuted,
-            ),
-            const SizedBox(height: AppSpacing.s12),
-            Text(
-              'Notifications',
-              style: AppTextStyles.emptyTitle.copyWith(
-                color: palette.textPrimary,
-              ),
-            ),
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              'Activity alerts will appear here soon.',
-              textAlign: TextAlign.center,
-              style: AppTextStyles.emptySubtitle.copyWith(
-                color: palette.textMuted,
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 
@@ -1304,7 +1386,10 @@ class _HomeScreenState extends State<HomeScreen>
                             )
                           : const SizedBox.shrink(),
                       _loadedTabs.contains(2)
-                          ? _buildNotificationsPlaceholder(palette)
+                          ? NotificationsScreen(
+                              onProfileTap: _handleProfileTap,
+                              bottomNavigationClearance: 112,
+                            )
                           : const SizedBox.shrink(),
                     ],
                   ),
