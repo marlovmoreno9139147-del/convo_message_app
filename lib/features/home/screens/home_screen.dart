@@ -16,6 +16,7 @@ import '../../chat/models/chat_preference.dart';
 import '../../chat/models/chat_thread.dart';
 import '../../chat/screens/chat_room_screen.dart';
 import '../../chat/screens/create_group_chat_screen.dart';
+import '../../chat/screens/group_chat_room_screen.dart';
 import '../../chat/screens/new_chat_screen.dart';
 import '../../chat/services/chat_service.dart';
 import '../../friends/models/friend_entry.dart';
@@ -157,6 +158,16 @@ class _HomeChatTileState extends State<HomeChatTile> {
     if (isOutgoingRequest || (sentByMe && !isIncomingRequest)) {
       return 'You: ${thread.lastMessageText}';
     }
+    if (thread.isGroup && thread.lastMessageSenderId.isNotEmpty) {
+      final senderName =
+          thread.participantInfo[thread.lastMessageSenderId]?.displayName
+              .trim() ??
+          '';
+      if (senderName.isNotEmpty) {
+        final first = senderName.split(RegExp(r'\s+')).first;
+        return '$first: ${thread.lastMessageText}';
+      }
+    }
     return thread.lastMessageText;
   }
 
@@ -172,14 +183,21 @@ class _HomeChatTileState extends State<HomeChatTile> {
       stream: _peerProfileStream,
       builder: (context, snapshot) {
         final livePeer = snapshot.data;
+        final isGroup = thread.isGroup;
         final fallbackName = fallbackInfo?.displayName.trim() ?? '';
-        final displayName = livePeer?.displayName.trim().isNotEmpty == true
-            ? livePeer!.displayName
-            : (fallbackName.isNotEmpty ? fallbackName : 'Convo User');
-        final photoUrl = livePeer != null
-            ? (livePeer.hasPhoto ? livePeer.photoUrl : null)
-            : (fallbackInfo?.hasPhoto == true ? fallbackInfo!.photoUrl : null);
-        final showOnline = livePeer != null && livePeer.isVisibleOnline;
+        final displayName = isGroup
+            ? thread.displayTitle(currentUid)
+            : (livePeer?.displayName.trim().isNotEmpty == true
+                  ? livePeer!.displayName
+                  : (fallbackName.isNotEmpty ? fallbackName : 'Convo User'));
+        final photoUrl = isGroup
+            ? (thread.hasGroupPhoto ? thread.groupPhotoUrl : null)
+            : (livePeer != null
+                  ? (livePeer.hasPhoto ? livePeer.photoUrl : null)
+                  : (fallbackInfo?.hasPhoto == true
+                        ? fallbackInfo!.photoUrl
+                        : null));
+        final showOnline = !isGroup && livePeer != null && livePeer.isVisibleOnline;
 
         final unreadCount = thread.unreadCountFor(currentUid);
         final isIncomingRequest = thread.isIncomingRequest(currentUid);
@@ -223,15 +241,33 @@ class _HomeChatTileState extends State<HomeChatTile> {
               ),
               child: Row(
                 children: [
-                  AppAvatar(
-                    size: HomeChatTile.avatarSize,
-                    imageUrl: photoUrl,
-                    badge: showOnline
-                        ? AppStatusDot(ringColor: palette.background)
-                        : null,
-                    badgeRight: 0,
-                    badgeBottom: 0,
-                  ),
+                  if (isGroup && photoUrl == null)
+                    Container(
+                      width: HomeChatTile.avatarSize,
+                      height: HomeChatTile.avatarSize,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: palette.primary.withValues(
+                          alpha: context.isDarkMode ? 0.20 : 0.14,
+                        ),
+                      ),
+                      child: Icon(
+                        Icons.groups_rounded,
+                        size: 24,
+                        color: palette.primary,
+                      ),
+                    )
+                  else
+                    AppAvatar(
+                      size: HomeChatTile.avatarSize,
+                      imageUrl: photoUrl,
+                      badge: showOnline
+                          ? AppStatusDot(ringColor: palette.background)
+                          : null,
+                      badgeRight: 0,
+                      badgeBottom: 0,
+                    ),
                   const SizedBox(width: AppSpacing.s12),
                   Expanded(
                     child: Column(
@@ -659,6 +695,13 @@ class _HomeScreenState extends State<HomeScreen>
       if (!matchesFilter) return false;
 
       if (query.isEmpty) return true;
+      if (thread.isGroup) {
+        final groupMatch = thread.groupName.toLowerCase().contains(query);
+        final messageMatch = thread.lastMessageText.toLowerCase().contains(
+          query,
+        );
+        return groupMatch || messageMatch;
+      }
       final peerInfo = thread.peerInfo(currentUid);
       final nameMatch =
           peerInfo?.displayName.toLowerCase().contains(query) ?? false;
@@ -792,10 +835,21 @@ class _HomeScreenState extends State<HomeScreen>
     final currentUid = _currentUser?.uid;
     if (currentUid == null || _openingChatId != null) return;
 
+    if (thread.isGroup) {
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => GroupChatRoomScreen(
+            chatId: thread.chatId,
+            initialThread: thread,
+          ),
+        ),
+      );
+      return;
+    }
+
     final peerUid = thread.otherParticipantUid(currentUid);
     if (peerUid == null) {
-      // Placeholder until group chat room screen is added.
-      AppSnackBar.showError(context, 'Group chats are coming soon.');
+      AppSnackBar.showError(context, 'Could not open this conversation.');
       return;
     }
 

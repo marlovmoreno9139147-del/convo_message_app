@@ -1,9 +1,12 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart' show debugPrint;
 
+import '../../../core/constants/cloudinary_config.dart';
+import '../../../core/services/cloudinary_service.dart';
 import '../../profile/models/user_profile.dart';
 import '../models/chat_message.dart';
 import '../models/chat_thread.dart';
@@ -39,6 +42,242 @@ class ChatService {
   }
 
   static const int maxNicknameLength = 40;
+  static const int maxGroupNameLength = 48;
+  static const int maxGroupPhotoBytes = 5 * 1024 * 1024; // 5 MB
+
+  /// Uploads a group photo to Cloudinary and updates `groupPhotoUrl` on
+  /// `chats/{chatId}`.
+  Future<String> uploadAndSetGroupPhoto({
+    required String chatId,
+    required Uint8List bytes,
+    String extension = 'jpg',
+  }) async {
+    final currentUid = _auth.currentUser?.uid;
+    if (currentUid == null) {
+      throw const ChatFailure('Please sign in to update the group photo.');
+    }
+    if (bytes.isEmpty) {
+      throw const ChatFailure('Selected image is empty.');
+    }
+    if (bytes.length > maxGroupPhotoBytes) {
+      throw const ChatFailure('Group image must be 5 MB or smaller.');
+    }
+
+    try {
+      final result = await CloudinaryService().uploadImage(
+        bytes: bytes,
+        uploadPreset: CloudinaryConfig.avatarUploadPreset,
+        filename: 'group_${chatId}_${DateTime.now().millisecondsSinceEpoch}.$extension',
+        folder: 'convo/groups/$chatId',
+      );
+
+      await _chats.doc(chatId).update({
+        'groupPhotoUrl': result.secureUrl,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+      return result.secureUrl;
+    } on CloudinaryFailure catch (e) {
+      throw ChatFailure(e.message);
+    } on FirebaseException catch (e) {
+      throw ChatFailure(_mapFirebaseError(e));
+    }
+  }
+
+  /// Removes the group photo by clearing `groupPhotoUrl` on `chats/{chatId}`.
+  Future<void> removeGroupPhoto(String chatId) async {
+    final currentUid = _auth.currentUser?.uid;
+    if (currentUid == null) {
+      throw const ChatFailure('Please sign in to remove the group photo.');
+    }
+
+    try {
+      await _chats.doc(chatId).update({
+        'groupPhotoUrl': '',
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    } on FirebaseException catch (e) {
+      throw ChatFailure(_mapFirebaseError(e));
+    }
+  }
+
+  /// Renames a group chat on `chats/{chatId}`.
+  Future<void> updateGroupName({
+    required String chatId,
+    required String groupName,
+  }) async {
+    final currentUid = _auth.currentUser?.uid;
+    if (currentUid == null) {
+      throw const ChatFailure('Please sign in to rename this group.');
+    }
+
+    final trimmed = groupName.trim();
+    if (trimmed.isEmpty || trimmed.length > maxGroupNameLength) {
+      throw const ChatFailure(
+        'Group name must be between 1 and $maxGroupNameLength characters.',
+      );
+    }
+
+    try {
+      await _chats.doc(chatId).update({
+        'groupName': trimmed,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    } on FirebaseException catch (e) {
+      throw ChatFailure(_mapFirebaseError(e));
+    }
+  }
+
+  /// Adds one or more users to a group chat's `participantIds`,
+  /// `participantInfo`, and `unreadCounts`.
+  Future<void> addGroupMembers({
+    required String chatId,
+    required List<UserProfile> newMembers,
+  }) async {
+    final currentUid = _auth.currentUser?.uid;
+    if (currentUid == null) {
+      throw const ChatFailure('Please sign in to add members.');
+    }
+    if (newMembers.isEmpty) return;
+
+    final chatRef = _chats.doc(chatId);
+    try {
+      await _db.runTransaction((tx) async {
+        final snap = await tx.get(chatRef);
+        if (!snap.exists) {
+          throw const ChatFailure('Group chat not found.');
+        }
+        final data = snap.data() ?? const <String, dynamic>{};
+        final participants =
+            (data['participantIds'] is List
+                    ? (data['participantIds'] as List).whereType<String>()
+                    : const <String>[])
+                .toSet();
+        final info = Map<String, dynamic>.from(
+          data['participantInfo'] is Map
+              ? data['participantInfo'] as Map
+              : const <String, dynamic>{},
+        );
+        final unread = Map<String, dynamic>.from(
+          data['unreadCounts'] is Map
+              ? data['unreadCounts'] as Map
+              : const <String, dynamic>{},
+        );
+
+        var added = 0;
+        for (final user in newMembers) {
+          if (user.uid.isEmpty || participants.contains(user.uid)) continue;
+          participants.add(user.uid);
+          info[user.uid] = {
+            'displayName': user.displayName,
+            'username': user.username,
+            'photoUrl': user.photoUrl,
+          };
+          unread[user.uid] = 0;
+          added++;
+        }
+        if (added == 0) return;
+
+        final sortedIds = participants.toList()..sort();
+        tx.update(chatRef, {
+          'participantIds': sortedIds,
+          'participantInfo': info,
+          'unreadCounts': unread,
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      });
+    } on FirebaseException catch (e) {
+      throw ChatFailure(_mapFirebaseError(e));
+    }
+  }
+
+  /// Removes a member from a group chat (used by admins or when leaving).
+  Future<void> removeGroupMember({
+    required String chatId,
+    required String memberUid,
+  }) async {
+    final currentUid = _auth.currentUser?.uid;
+    if (currentUid == null) {
+      throw const ChatFailure('Please sign in to update group members.');
+    }
+
+    final chatRef = _chats.doc(chatId);
+    try {
+      await _db.runTransaction((tx) async {
+        final snap = await tx.get(chatRef);
+        if (!snap.exists) {
+          throw const ChatFailure('Group chat not found.');
+        }
+        final data = snap.data() ?? const <String, dynamic>{};
+        final participants = (data['participantIds'] is List
+                ? (data['participantIds'] as List).whereType<String>()
+                : const <String>[])
+            .where((id) => id != memberUid)
+            .toList();
+        final admins = (data['adminIds'] is List
+                ? (data['adminIds'] as List).whereType<String>()
+                : const <String>[])
+            .where((id) => id != memberUid)
+            .toList();
+        final info = Map<String, dynamic>.from(
+          data['participantInfo'] is Map
+              ? data['participantInfo'] as Map
+              : const <String, dynamic>{},
+        )..remove(memberUid);
+        final unread = Map<String, dynamic>.from(
+          data['unreadCounts'] is Map
+              ? data['unreadCounts'] as Map
+              : const <String, dynamic>{},
+        )..remove(memberUid);
+
+        // Promote the first remaining member if the last admin left.
+        if (admins.isEmpty && participants.isNotEmpty) {
+          admins.add(participants.first);
+        }
+
+        tx.update(chatRef, {
+          'participantIds': participants,
+          'adminIds': admins,
+          'participantInfo': info,
+          'unreadCounts': unread,
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      });
+    } on FirebaseException catch (e) {
+      throw ChatFailure(_mapFirebaseError(e));
+    }
+  }
+
+  /// Grants or revokes admin status for [memberUid] in a group chat.
+  Future<void> toggleGroupAdmin({
+    required String chatId,
+    required String memberUid,
+    required bool makeAdmin,
+  }) async {
+    final currentUid = _auth.currentUser?.uid;
+    if (currentUid == null) {
+      throw const ChatFailure('Please sign in to manage admins.');
+    }
+
+    try {
+      await _chats.doc(chatId).update({
+        'adminIds': makeAdmin
+            ? FieldValue.arrayUnion([memberUid])
+            : FieldValue.arrayRemove([memberUid]),
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    } on FirebaseException catch (e) {
+      throw ChatFailure(_mapFirebaseError(e));
+    }
+  }
+
+  /// Removes the signed-in user from the group chat.
+  Future<void> leaveGroupChat(String chatId) async {
+    final currentUid = _auth.currentUser?.uid;
+    if (currentUid == null) {
+      throw const ChatFailure('Please sign in to leave this group.');
+    }
+    await removeGroupMember(chatId: chatId, memberUid: currentUid);
+  }
 
   /// Saves the shared conversation theme ID on `chats/{chatId}`.
   Future<void> setChatTheme({
@@ -434,6 +673,74 @@ class ChatService {
         .limit(limit)
         .snapshots()
         .map((snap) => snap.docs.map(ChatMessage.fromFirestore).toList());
+  }
+
+  /// Atomically appends a text message to a group chat and increments unread
+  /// counts for all other members in the group.
+  Future<void> sendGroupTextMessage({
+    required String chatId,
+    required String text,
+  }) async {
+    final currentUid = _auth.currentUser?.uid;
+    if (currentUid == null) {
+      throw const ChatFailure('Please sign in to send messages.');
+    }
+
+    final trimmed = text.trim();
+    if (trimmed.isEmpty) return;
+
+    final chatRef = _chats.doc(chatId);
+    final messageRef = chatRef.collection('messages').doc();
+
+    try {
+      await _db.runTransaction((tx) async {
+        final snap = await tx.get(chatRef);
+        if (!snap.exists) {
+          throw const ChatFailure('Group chat not found.');
+        }
+
+        final data = snap.data() ?? const <String, dynamic>{};
+        final rawParticipants = data['participantIds'];
+        final participants = rawParticipants is List
+            ? rawParticipants.whereType<String>().toList()
+            : const <String>[];
+
+        if (!participants.contains(currentUid)) {
+          throw const ChatFailure('You are no longer a member of this group.');
+        }
+
+        final rawUnread = data['unreadCounts'];
+        final unreadCounts = <String, int>{};
+        for (final uid in participants) {
+          if (uid == currentUid) {
+            unreadCounts[uid] = 0;
+          } else {
+            final currentCount =
+                rawUnread is Map && rawUnread[uid] is num
+                ? (rawUnread[uid] as num).toInt()
+                : 0;
+            unreadCounts[uid] = currentCount + 1;
+          }
+        }
+
+        tx.set(messageRef, {
+          'senderId': currentUid,
+          'type': 'text',
+          'text': trimmed,
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+
+        tx.update(chatRef, {
+          'lastMessageText': trimmed,
+          'lastMessageSenderId': currentUid,
+          'lastMessageAt': FieldValue.serverTimestamp(),
+          'updatedAt': FieldValue.serverTimestamp(),
+          'unreadCounts': unreadCounts,
+        });
+      });
+    } on FirebaseException catch (e) {
+      throw ChatFailure(_mapFirebaseError(e));
+    }
   }
 
   /// Atomically appends a text message, transitions `none` -> `pending` on the

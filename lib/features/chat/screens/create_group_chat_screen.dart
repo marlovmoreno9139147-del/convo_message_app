@@ -13,6 +13,7 @@ import '../../../shared/widgets/atoms/app_top_bar.dart';
 import '../../profile/models/user_profile.dart';
 import '../services/chat_service.dart';
 import '../services/user_discovery_service.dart';
+import 'group_chat_room_screen.dart';
 import '../widgets/group/atoms/group_member_count_badge.dart';
 import '../widgets/group/molecules/group_name_input_section.dart';
 import '../widgets/group/organisms/group_contacts_list.dart';
@@ -204,7 +205,11 @@ class _CreateGroupChatScreenState extends State<CreateGroupChatScreen> {
       if (widget.onGroupCreated != null) {
         widget.onGroupCreated!(chatId);
       } else {
-        Navigator.of(context).pop(chatId);
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute<void>(
+            builder: (_) => GroupChatRoomScreen(chatId: chatId),
+          ),
+        );
       }
     } on ChatFailure catch (e) {
       if (!mounted) return;
