@@ -15,6 +15,7 @@ import '../../auth/services/auth_service.dart';
 import '../../chat/models/chat_preference.dart';
 import '../../chat/models/chat_thread.dart';
 import '../../chat/screens/chat_room_screen.dart';
+import '../../chat/screens/create_group_chat_screen.dart';
 import '../../chat/screens/new_chat_screen.dart';
 import '../../chat/services/chat_service.dart';
 import '../../friends/models/friend_entry.dart';
@@ -760,8 +761,11 @@ class _HomeScreenState extends State<HomeScreen>
 
   void _handleCreateGroupChatTap() {
     _closeCreateMenu();
-    // TODO: Navigate to Create Group Chat screen.
-    debugPrint('Create Group Chat tapped.');
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => const CreateGroupChatScreen(),
+      ),
+    );
   }
 
   void _handleNewChatTap() {

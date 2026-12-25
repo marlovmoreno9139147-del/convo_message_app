@@ -50,6 +50,9 @@ class ChatThread {
     required this.type,
     required this.participantIds,
     required this.requestStatus,
+    this.groupName = '',
+    this.groupPhotoUrl = '',
+    this.adminIds = const <String>[],
     this.participantInfo = const <String, ChatParticipantInfo>{},
     this.unreadCounts = const <String, int>{},
     this.nicknames = const <String, String>{},
@@ -67,6 +70,9 @@ class ChatThread {
   final String type;
   final List<String> participantIds;
   final ChatRequestStatus requestStatus;
+  final String groupName;
+  final String groupPhotoUrl;
+  final List<String> adminIds;
   final Map<String, ChatParticipantInfo> participantInfo;
   final Map<String, int> unreadCounts;
   final Map<String, String> nicknames;
@@ -80,6 +86,21 @@ class ChatThread {
   final DateTime? updatedAt;
 
   bool get isGroup => type == 'group';
+  bool get hasGroupPhoto => groupPhotoUrl.trim().isNotEmpty;
+
+  String displayTitle(String currentUid) {
+    if (isGroup) {
+      if (groupName.trim().isNotEmpty) return groupName.trim();
+      final others = participantIds
+          .where((id) => id != currentUid)
+          .map((id) => participantInfo[id]?.displayName.trim() ?? '')
+          .where((name) => name.isNotEmpty)
+          .toList();
+      if (others.isEmpty) return 'Group Chat';
+      return others.take(3).join(', ');
+    }
+    return peerInfo(currentUid)?.displayName ?? 'Convo User';
+  }
 
   ChatThemeOption get theme => ChatThemeOption.fromId(themeId);
 
@@ -127,6 +148,7 @@ class ChatThread {
   factory ChatThread.fromFirestore(DocumentSnapshot<Map<String, dynamic>> doc) {
     final data = doc.data() ?? const <String, dynamic>{};
     final rawParticipants = data['participantIds'];
+    final rawAdminIds = data['adminIds'];
     final lastMessageText = (data['lastMessageText'] as String?) ?? '';
     final rawRespondedAt = data['respondedAt'];
     final rawLastMessageAt = data['lastMessageAt'];
@@ -174,6 +196,11 @@ class ChatThread {
         data['requestStatus'] as String?,
         hasMessages: lastMessageText.isNotEmpty,
       ),
+      groupName: (data['groupName'] as String?)?.trim() ?? '',
+      groupPhotoUrl: (data['groupPhotoUrl'] as String?)?.trim() ?? '',
+      adminIds: rawAdminIds is List
+          ? rawAdminIds.whereType<String>().toList()
+          : const <String>[],
       participantInfo: participantInfo,
       unreadCounts: unreadCounts,
       nicknames: nicknames,

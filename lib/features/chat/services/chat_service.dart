@@ -90,6 +90,82 @@ class ChatService {
     }
   }
 
+  /// Creates a new group chat document in `chats` and returns its `chatId`.
+  Future<String> createGroupChat({
+    required List<UserProfile> members,
+    String groupName = '',
+    String groupPhotoUrl = '',
+  }) async {
+    final currentUser = _auth.currentUser;
+    if (currentUser == null) {
+      throw const ChatFailure('Please sign in to create a group chat.');
+    }
+
+    final uniqueMembers = <String, UserProfile>{};
+    for (final member in members) {
+      if (member.uid.isNotEmpty && member.uid != currentUser.uid) {
+        uniqueMembers[member.uid] = member;
+      }
+    }
+
+    if (uniqueMembers.length < 2) {
+      throw const ChatFailure(
+        'Select at least 2 people to create a group chat.',
+      );
+    }
+
+    final mySummary = await _fetchMySummary(currentUser);
+    final participantIds = <String>[currentUser.uid, ...uniqueMembers.keys]
+      ..sort();
+    final participantInfo = <String, Map<String, dynamic>>{
+      currentUser.uid: mySummary,
+      for (final entry in uniqueMembers.entries)
+        entry.key: {
+          'displayName': entry.value.displayName,
+          'username': entry.value.username,
+          'photoUrl': entry.value.photoUrl,
+        },
+    };
+    final unreadCounts = <String, int>{
+      for (final uid in participantIds) uid: 0,
+    };
+
+    final cleanName = groupName.trim();
+    final resolvedName = cleanName.isNotEmpty
+        ? cleanName
+        : uniqueMembers.values
+              .take(3)
+              .map((u) => u.displayName.split(RegExp(r'\s+')).first)
+              .join(', ');
+
+    final chatRef = _chats.doc();
+    try {
+      await chatRef.set({
+        'type': 'group',
+        'groupName': resolvedName,
+        'groupPhotoUrl': groupPhotoUrl.trim(),
+        'adminIds': [currentUser.uid],
+        'participantIds': participantIds,
+        'participantInfo': participantInfo,
+        'unreadCounts': unreadCounts,
+        'requestStatus': ChatRequestStatus.accepted.value,
+        'themeId': ChatThemeOption.defaultId,
+        'nicknames': <String, String>{},
+        'initiatedBy': currentUser.uid,
+        'respondedBy': '',
+        'respondedAt': null,
+        'lastMessageText': '',
+        'lastMessageSenderId': '',
+        'lastMessageAt': null,
+        'createdAt': FieldValue.serverTimestamp(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+      return chatRef.id;
+    } on FirebaseException catch (e) {
+      throw ChatFailure(_mapFirebaseError(e));
+    }
+  }
+
   /// Fetches the existing 1:1 chat document between the signed-in user and
   /// [peer], or creates it in the `none` state until the first message is sent.
   Future<String> getOrCreateDirectChat(UserProfile peer) async {
