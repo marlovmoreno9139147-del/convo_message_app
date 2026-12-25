@@ -3,10 +3,10 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/theme/convo_palette.dart';
+import '../../../core/utils/presence_utils.dart';
 import '../../../shared/widgets/atoms/app_avatar.dart';
 import '../../../shared/widgets/atoms/app_status_dot.dart';
 import '../models/friend_entry.dart';
-import 'friend_time_formatter.dart';
 
 class FriendListTile extends StatelessWidget {
   const FriendListTile({
@@ -40,7 +40,12 @@ class FriendListTile extends StatelessWidget {
       subtitleColor = palette.success;
     } else if (presence?.showOnlineStatus == true &&
         presence?.lastSeen != null) {
-      subtitle = 'Active ${formatRelativeTime(presence!.lastSeen)}';
+      subtitle = formatActiveStatus(
+        isOnline: presence!.isOnline,
+        showOnlineStatus: presence!.showOnlineStatus,
+        lastSeen: presence!.lastSeen,
+        fallback: entry.handle.isNotEmpty ? entry.handle : 'Friend',
+      );
     } else if (entry.handle.isNotEmpty) {
       subtitle = entry.handle;
     } else {

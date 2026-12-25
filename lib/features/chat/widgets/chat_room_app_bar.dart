@@ -1,13 +1,16 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/theme/convo_palette.dart';
+import '../../../core/utils/presence_utils.dart';
 import '../../../shared/widgets/atoms/app_avatar.dart';
 import '../../../shared/widgets/atoms/app_status_dot.dart';
 import '../../profile/models/user_profile.dart';
 
-class ChatRoomAppBar extends StatelessWidget {
+class ChatRoomAppBar extends StatefulWidget {
   const ChatRoomAppBar({
     super.key,
     required this.peer,
@@ -28,17 +31,60 @@ class ChatRoomAppBar extends StatelessWidget {
   final Widget? trailing;
 
   @override
+  State<ChatRoomAppBar> createState() => _ChatRoomAppBarState();
+}
+
+class _ChatRoomAppBarState extends State<ChatRoomAppBar> {
+  Timer? _presenceTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    _syncTimer();
+  }
+
+  @override
+  void didUpdateWidget(covariant ChatRoomAppBar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.peer.privacy.showOnlineStatus !=
+        widget.peer.privacy.showOnlineStatus) {
+      _syncTimer();
+    }
+  }
+
+  @override
+  void dispose() {
+    _presenceTimer?.cancel();
+    super.dispose();
+  }
+
+  void _syncTimer() {
+    _presenceTimer?.cancel();
+    _presenceTimer = null;
+    if (widget.peer.privacy.showOnlineStatus) {
+      _presenceTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+        if (mounted) setState(() {});
+      });
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final palette = context.palette;
+    final peer = widget.peer;
     final titleText =
-        (displayNameOverride != null && displayNameOverride!.trim().isNotEmpty)
-        ? displayNameOverride!.trim()
+        (widget.displayNameOverride != null &&
+            widget.displayNameOverride!.trim().isNotEmpty)
+        ? widget.displayNameOverride!.trim()
         : peer.displayName;
-    final showOnline = peer.isOnline && peer.privacy.showOnlineStatus;
-    final subtitle = showOnline
-        ? 'Active now'
-        : (peer.username.trim().isNotEmpty ? peer.handle : 'Convo user');
-    final trailingWidget = trailing;
+    final showOnline = peer.isVisibleOnline;
+    final subtitle = formatActiveStatus(
+      isOnline: peer.isOnline,
+      showOnlineStatus: peer.privacy.showOnlineStatus,
+      lastSeen: peer.lastSeen,
+      fallback: peer.username.trim().isNotEmpty ? peer.handle : 'Convo user',
+    );
+    final trailingWidget = widget.trailing;
 
     return Container(
       decoration: BoxDecoration(
@@ -65,7 +111,7 @@ class ChatRoomAppBar extends StatelessWidget {
                   children: [
                     IconButton(
                       onPressed:
-                          onBack ?? () => Navigator.of(context).maybePop(),
+                          widget.onBack ?? () => Navigator.of(context).maybePop(),
                       tooltip: 'Back',
                       icon: Icon(
                         Icons.chevron_left_rounded,
@@ -76,7 +122,7 @@ class ChatRoomAppBar extends StatelessWidget {
                     const SizedBox(width: AppSpacing.xs),
                     Expanded(
                       child: InkWell(
-                        onTap: onHeaderTap,
+                        onTap: widget.onHeaderTap,
                         borderRadius: BorderRadius.circular(12),
                         child: Padding(
                           padding: const EdgeInsets.symmetric(
@@ -134,11 +180,11 @@ class ChatRoomAppBar extends StatelessWidget {
                     ),
                     if (trailingWidget != null)
                       trailingWidget
-                    else if (showInfoButton) ...[
+                    else if (widget.showInfoButton) ...[
                       const SizedBox(width: AppSpacing.xs),
                       Padding(
                         padding: const EdgeInsets.only(right: AppSpacing.xs),
-                        child: ChatInfoButton(onPressed: onInfoPressed),
+                        child: ChatInfoButton(onPressed: widget.onInfoPressed),
                       ),
                     ],
                   ],

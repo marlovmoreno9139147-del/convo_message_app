@@ -142,10 +142,7 @@ class _HomeChatTileState extends State<HomeChatTile> {
         final photoUrl = livePeer != null
             ? (livePeer.hasPhoto ? livePeer.photoUrl : null)
             : (fallbackInfo?.hasPhoto == true ? fallbackInfo!.photoUrl : null);
-        final showOnline =
-            livePeer != null &&
-            livePeer.isOnline &&
-            livePeer.privacy.showOnlineStatus;
+        final showOnline = livePeer != null && livePeer.isVisibleOnline;
 
         final unreadCount = thread.unreadCountFor(currentUid);
         final isIncomingRequest = thread.isIncomingRequest(currentUid);

@@ -1,5 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../../../core/utils/presence_utils.dart';
+
 enum FriendRelationship { none, outgoingPending, incomingPending, friends }
 
 class FriendEntry {
@@ -59,7 +61,11 @@ class FriendPresence {
   final DateTime? lastSeen;
 
   bool get hasPhoto => photoUrl.trim().isNotEmpty;
-  bool get isVisibleOnline => isOnline && showOnlineStatus;
+  bool get isVisibleOnline => isUserEffectivelyOnline(
+    isOnline: isOnline,
+    showOnlineStatus: showOnlineStatus,
+    lastSeen: lastSeen,
+  );
   String get handle => username.trim().isNotEmpty ? '@${username.trim()}' : '';
 
   factory FriendPresence.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {

@@ -134,8 +134,8 @@ class UserDiscoveryService {
     }).toList();
 
     filtered.sort((a, b) {
-      final aOnline = a.isOnline && a.privacy.showOnlineStatus;
-      final bOnline = b.isOnline && b.privacy.showOnlineStatus;
+      final aOnline = a.isVisibleOnline;
+      final bOnline = b.isVisibleOnline;
       if (aOnline != bOnline) return aOnline ? -1 : 1;
       return a.displayName.toLowerCase().compareTo(b.displayName.toLowerCase());
     });

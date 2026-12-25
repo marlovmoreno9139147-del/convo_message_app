@@ -4,6 +4,7 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/theme/convo_palette.dart';
 import '../models/chat_theme_option.dart';
+import 'animated_chat_bubble_surface.dart';
 
 class ChatThemePickerSheet extends StatefulWidget {
   const ChatThemePickerSheet({
@@ -48,6 +49,111 @@ class _ChatThemePickerSheetState extends State<ChatThemePickerSheet> {
   ChatThemeOption get _selectedTheme => ChatThemeOption.fromId(_selectedId);
   bool get _hasChanged =>
       _selectedId != ChatThemeOption.fromId(widget.initialThemeId).id;
+
+  Widget _buildPresetGrid({
+    required BuildContext context,
+    required ConvoPalette palette,
+    required List<ChatThemeOption> options,
+  }) {
+    return GridView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      itemCount: options.length,
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 4,
+        mainAxisSpacing: AppSpacing.s12,
+        crossAxisSpacing: AppSpacing.sm,
+        mainAxisExtent: 82,
+      ),
+      itemBuilder: (context, index) {
+        final option = options[index];
+        final isSelected = option.id == _selectedId;
+
+        return InkWell(
+          onTap: () => setState(() => _selectedId = option.id),
+          borderRadius: BorderRadius.circular(12),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 160),
+                    width: 48,
+                    height: 48,
+                    padding: const EdgeInsets.all(3),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: isSelected
+                            ? option.resolveForeground(context)
+                            : Colors.transparent,
+                        width: 2,
+                      ),
+                    ),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: option.resolveSwatchGradient(palette),
+                        border: Border.all(
+                          color: palette.cardBorder.withValues(alpha: 0.5),
+                        ),
+                      ),
+                      child: isSelected
+                          ? const Icon(
+                              Icons.check_rounded,
+                              size: 20,
+                              color: Colors.white,
+                            )
+                          : null,
+                    ),
+                  ),
+                  if (option.isAnimated && !isSelected)
+                    Positioned(
+                      right: 1,
+                      bottom: 1,
+                      child: Container(
+                        width: 17,
+                        height: 17,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: palette.cardBg,
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: palette.cardBorder,
+                            width: 1,
+                          ),
+                        ),
+                        child: Icon(
+                          Icons.auto_awesome_rounded,
+                          size: 10,
+                          color: option.resolveForeground(context),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Text(
+                option.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: AppTextStyles.captionMuted.copyWith(
+                  fontSize: 11.5,
+                  color: isSelected
+                      ? palette.textPrimary
+                      : palette.sectionLabel,
+                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -94,12 +200,25 @@ class _ChatThemePickerSheetState extends State<ChatThemePickerSheet> {
                         ),
                       ),
                     ),
-                    Text(
-                      theme.label,
-                      style: AppTextStyles.toggleLabel.copyWith(
-                        color: theme.resolveForeground(context),
-                        fontWeight: FontWeight.w600,
-                      ),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (theme.isAnimated) ...[
+                          Icon(
+                            Icons.auto_awesome_rounded,
+                            size: 14,
+                            color: theme.resolveForeground(context),
+                          ),
+                          const SizedBox(width: 4),
+                        ],
+                        Text(
+                          theme.label,
+                          style: AppTextStyles.toggleLabel.copyWith(
+                            color: theme.resolveForeground(context),
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -111,7 +230,7 @@ class _ChatThemePickerSheetState extends State<ChatThemePickerSheet> {
                   ),
                 ),
                 const SizedBox(height: AppSpacing.md),
-                // Live mini preview
+                // Live mini preview with animated surface support
                 Container(
                   padding: const EdgeInsets.all(AppSpacing.md),
                   decoration: BoxDecoration(
@@ -153,30 +272,32 @@ class _ChatThemePickerSheetState extends State<ChatThemePickerSheet> {
                       const SizedBox(height: AppSpacing.sm),
                       Align(
                         alignment: Alignment.centerRight,
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 180),
-                          curve: Curves.easeOut,
+                        child: ConstrainedBox(
                           constraints: const BoxConstraints(maxWidth: 230),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 9,
-                          ),
-                          decoration: BoxDecoration(
+                          child: AnimatedChatBubbleSurface(
+                            effect: theme.effect,
                             color: bubbleGradient == null ? accent : null,
                             gradient: bubbleGradient,
+                            gradientColors: theme.gradientColors,
                             borderRadius: const BorderRadius.only(
                               topLeft: Radius.circular(16),
                               topRight: Radius.circular(16),
                               bottomLeft: Radius.circular(16),
                               bottomRight: Radius.circular(6),
                             ),
-                          ),
-                          child: Text(
-                            'Looks clean for our chat with ${widget.peerName}!',
-                            style: AppTextStyles.bodyMedium.copyWith(
-                              color: Colors.white,
-                              fontSize: 13,
-                              height: 1.35,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 9,
+                              ),
+                              child: Text(
+                                'Looks clean for our chat with ${widget.peerName}!',
+                                style: AppTextStyles.bodyMedium.copyWith(
+                                  color: Colors.white,
+                                  fontSize: 13,
+                                  height: 1.35,
+                                ),
+                              ),
                             ),
                           ),
                         ),
@@ -184,80 +305,41 @@ class _ChatThemePickerSheetState extends State<ChatThemePickerSheet> {
                     ],
                   ),
                 ),
-                const SizedBox(height: AppSpacing.lg),
-                GridView.builder(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  itemCount: ChatThemeOption.presets.length,
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 4,
-                    mainAxisSpacing: AppSpacing.md,
-                    crossAxisSpacing: AppSpacing.sm,
-                    mainAxisExtent: 86,
+                const SizedBox(height: AppSpacing.md),
+                Text(
+                  'CLASSIC',
+                  style: AppTextStyles.sectionHeader.copyWith(
+                    color: palette.sectionLabel,
                   ),
-                  itemBuilder: (context, index) {
-                    final option = ChatThemeOption.presets[index];
-                    final isSelected = option.id == _selectedId;
-
-                    return InkWell(
-                      onTap: () => setState(() => _selectedId = option.id),
-                      borderRadius: BorderRadius.circular(12),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          AnimatedContainer(
-                            duration: const Duration(milliseconds: 160),
-                            width: 48,
-                            height: 48,
-                            padding: const EdgeInsets.all(3),
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: isSelected
-                                    ? option.resolveForeground(context)
-                                    : Colors.transparent,
-                                width: 2,
-                              ),
-                            ),
-                            child: Container(
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                gradient: option.resolveSwatchGradient(palette),
-                                border: Border.all(
-                                  color: palette.cardBorder.withValues(
-                                    alpha: 0.5,
-                                  ),
-                                ),
-                              ),
-                              child: isSelected
-                                  ? const Icon(
-                                      Icons.check_rounded,
-                                      size: 20,
-                                      color: Colors.white,
-                                    )
-                                  : null,
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            option.label,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            textAlign: TextAlign.center,
-                            style: AppTextStyles.captionMuted.copyWith(
-                              fontSize: 11.5,
-                              color: isSelected
-                                  ? palette.textPrimary
-                                  : palette.sectionLabel,
-                              fontWeight: isSelected
-                                  ? FontWeight.w600
-                                  : FontWeight.w400,
-                            ),
-                          ),
-                        ],
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                _buildPresetGrid(
+                  context: context,
+                  palette: palette,
+                  options: ChatThemeOption.classicPresets,
+                ),
+                const SizedBox(height: AppSpacing.md),
+                Row(
+                  children: [
+                    Text(
+                      'MOVING EFFECTS',
+                      style: AppTextStyles.sectionHeader.copyWith(
+                        color: palette.sectionLabel,
                       ),
-                    );
-                  },
+                    ),
+                    const SizedBox(width: 6),
+                    Icon(
+                      Icons.auto_awesome_rounded,
+                      size: 13,
+                      color: palette.sectionLabel,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                _buildPresetGrid(
+                  context: context,
+                  palette: palette,
+                  options: ChatThemeOption.animatedPresets,
                 ),
                 const SizedBox(height: AppSpacing.lg),
                 SizedBox(

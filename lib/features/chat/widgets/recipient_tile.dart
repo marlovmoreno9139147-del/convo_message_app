@@ -24,7 +24,7 @@ class RecipientTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    final showOnline = user.isOnline && user.privacy.showOnlineStatus;
+    final showOnline = user.isVisibleOnline;
 
     return InkWell(
       onTap: onTap,

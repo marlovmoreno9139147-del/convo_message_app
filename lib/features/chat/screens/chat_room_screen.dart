@@ -146,6 +146,25 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
     }
   }
 
+  Future<void> _handleToggleReaction(ChatMessage message, String emoji) async {
+    final chatId = _chatId;
+    if (chatId == null) return;
+
+    try {
+      await _chatService.toggleMessageReaction(
+        chatId: chatId,
+        message: message,
+        emoji: emoji,
+      );
+    } on ChatFailure catch (e) {
+      if (!mounted) return;
+      AppSnackBar.showError(context, e.message);
+    } catch (_) {
+      if (!mounted) return;
+      AppSnackBar.showError(context, 'Could not update reaction.');
+    }
+  }
+
   Future<void> _handleSend() async {
     final chatId = _chatId;
     final text = _composerController.text.trim();
@@ -467,8 +486,12 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
                   isMine: msg.senderId == _currentUid,
                   isFirstInGroup: isFirstInGroup,
                   isLastInGroup: isLastInGroup,
+                  currentUid: _currentUid,
+                  onReact: (emoji) => _handleToggleReaction(msg, emoji),
                   accentColor: accent,
                   bubbleGradient: bubbleGradient,
+                  bubbleEffect: theme.effect,
+                  bubbleGradientColors: theme.gradientColors,
                 );
 
                 if (!showDateHeader) return bubble;

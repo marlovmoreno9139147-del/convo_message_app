@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/theme/convo_palette.dart';
+import '../../../core/utils/presence_utils.dart';
 import '../../../shared/utils/app_snackbar.dart';
 import '../../../shared/widgets/atoms/app_avatar.dart';
 import '../../../shared/widgets/atoms/app_status_dot.dart';
@@ -22,7 +23,6 @@ import '../models/chat_preference.dart';
 import '../models/chat_theme_option.dart';
 import '../models/chat_thread.dart';
 import '../services/chat_service.dart';
-import '../widgets/chat_date_separator.dart';
 import '../widgets/chat_nicknames_sheet.dart';
 import '../widgets/chat_theme_picker_sheet.dart';
 import 'chat_search_screen.dart';
@@ -723,8 +723,7 @@ class _PeerInfoHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    final showOnline =
-        !isBlocked && peer.isOnline && peer.privacy.showOnlineStatus;
+    final showOnline = !isBlocked && peer.isVisibleOnline;
     final hasNickname = nickname != null && nickname!.trim().isNotEmpty;
     final title = hasNickname ? nickname!.trim() : peer.displayName;
     final accent = theme.resolveAccent(palette);
@@ -739,8 +738,12 @@ class _PeerInfoHeader extends StatelessWidget {
       statusText = 'Active now';
       statusColor = palette.success;
     } else if (peer.privacy.showOnlineStatus && peer.lastSeen != null) {
-      statusText =
-          'Last seen ${formatChatDateLabel(peer.lastSeen)} at ${formatMessageTime(peer.lastSeen)}';
+      statusText = formatActiveStatus(
+        isOnline: peer.isOnline,
+        showOnlineStatus: peer.privacy.showOnlineStatus,
+        lastSeen: peer.lastSeen,
+        fallback: peer.username.trim().isNotEmpty ? peer.handle : 'Convo user',
+      );
     } else {
       statusText = peer.username.trim().isNotEmpty ? peer.handle : 'Convo user';
     }

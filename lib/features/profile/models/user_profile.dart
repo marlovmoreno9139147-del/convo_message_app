@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../../../core/utils/presence_utils.dart';
 import 'notification_settings.dart';
 import 'privacy_settings.dart';
 
@@ -38,6 +39,11 @@ class UserProfile {
 
   String get handle => '@$username';
   bool get hasPhoto => photoUrl.trim().isNotEmpty;
+  bool get isVisibleOnline => isUserEffectivelyOnline(
+    isOnline: isOnline,
+    showOnlineStatus: privacy.showOnlineStatus,
+    lastSeen: lastSeen,
+  );
 
   factory UserProfile.fromFirestore(
     DocumentSnapshot<Map<String, dynamic>> doc,

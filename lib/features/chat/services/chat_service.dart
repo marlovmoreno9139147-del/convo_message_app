@@ -518,7 +518,77 @@ class ChatService {
     }
   }
 
-  /// Resets the current user's unread count for [chatId].
+  /// Toggles the signed-in user's emoji reaction on a message.
+  ///
+  /// When reacting to someone else's message, writes (or updates) a reaction
+  /// notification under `users/{senderId}/notifications`. Removing the reaction
+  /// removes that notification doc cleanly.
+  Future<void> toggleMessageReaction({
+    required String chatId,
+    required ChatMessage message,
+    required String emoji,
+  }) async {
+    final currentUser = _auth.currentUser;
+    if (currentUser == null) {
+      throw const ChatFailure('Please sign in to react to messages.');
+    }
+
+    final currentUid = currentUser.uid;
+    final cleanEmoji = emoji.trim();
+    if (cleanEmoji.isEmpty) return;
+
+    final existing = message.reactionFor(currentUid);
+    final isRemoving = existing == cleanEmoji;
+
+    final messageRef = _chats.doc(chatId).collection('messages').doc(message.id);
+
+    try {
+      await messageRef.update({
+        'reactions.$currentUid': isRemoving ? FieldValue.delete() : cleanEmoji,
+      });
+    } on FirebaseException catch (e) {
+      throw ChatFailure(_mapFirebaseError(e));
+    }
+
+    // Write/update/remove a notification reminder for the message author.
+    final authorUid = message.senderId.trim();
+    if (authorUid.isEmpty || authorUid == currentUid) return;
+
+    final notifId = 'msg_react_${chatId}_${message.id}_$currentUid';
+    final notifRef = _users.doc(authorUid).collection('notifications').doc(notifId);
+
+    try {
+      if (isRemoving) {
+        await notifRef.delete();
+        return;
+      }
+
+      final mySummary = await _fetchMySummary(currentUser);
+      final trimmedText = message.text.trim();
+      final preview = trimmedText.isNotEmpty
+          ? '"${trimmedText.length > 90 ? '${trimmedText.substring(0, 90)}…' : trimmedText}"'
+          : null;
+
+      await notifRef.set({
+        'type': 'reaction',
+        'actorUid': currentUid,
+        'actorName': mySummary['displayName'],
+        'actorPhotoUrl': mySummary['photoUrl'],
+        'actionText': 'reacted $cleanEmoji to your',
+        'targetName': 'Message',
+        'previewText': ?preview,
+        'reactionEmoji': cleanEmoji,
+        'chatId': chatId,
+        'messageId': message.id,
+        'isRead': false,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+    } catch (e) {
+      // Do not fail the reaction toggle if notification write is restricted.
+      debugPrint('Reaction notification skipped: $e');
+    }
+  }
+
   /// Resets the current user's unread count (and manual unread flag) for [chatId].
   Future<void> markChatRead(String chatId) async {
     final currentUid = _auth.currentUser?.uid;

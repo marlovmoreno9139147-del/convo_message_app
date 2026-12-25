@@ -178,10 +178,7 @@ class _HomeChatTileState extends State<HomeChatTile> {
         final photoUrl = livePeer != null
             ? (livePeer.hasPhoto ? livePeer.photoUrl : null)
             : (fallbackInfo?.hasPhoto == true ? fallbackInfo!.photoUrl : null);
-        final showOnline =
-            livePeer != null &&
-            livePeer.isOnline &&
-            livePeer.privacy.showOnlineStatus;
+        final showOnline = livePeer != null && livePeer.isVisibleOnline;
 
         final unreadCount = thread.unreadCountFor(currentUid);
         final isIncomingRequest = thread.isIncomingRequest(currentUid);
@@ -459,6 +456,7 @@ class _HomeScreenState extends State<HomeScreen>
   StreamSubscription<List<FriendEntry>>? _friendsSub;
   StreamSubscription<Map<String, FriendPresence>>? _presenceSub;
   StreamSubscription<Set<String>>? _blockedForPresenceSub;
+  Timer? _presenceRefreshTimer;
 
   String _trackedPresenceKey = '';
   List<FriendEntry> _friendsList = const [];
@@ -598,6 +596,9 @@ class _HomeScreenState extends State<HomeScreen>
   void initState() {
     super.initState();
     _ensureStreams();
+    _presenceRefreshTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (mounted) setState(() {});
+    });
 
     _createMenuController = AnimationController(
       vsync: this,
@@ -623,6 +624,7 @@ class _HomeScreenState extends State<HomeScreen>
 
   @override
   void dispose() {
+    _presenceRefreshTimer?.cancel();
     _cancelPresenceStreams();
     _scrimOpacity.dispose();
     _fabRotationCurve.dispose();
