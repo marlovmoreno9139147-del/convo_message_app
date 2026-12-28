@@ -12,6 +12,8 @@ import '../models/chat_message.dart';
 import '../models/chat_thread.dart';
 import '../models/chat_preference.dart';
 import '../models/chat_theme_option.dart';
+import '../../../core/utils/url_utils.dart';
+import '../models/message_attachment.dart';
 
 class ChatFailure implements Exception {
   const ChatFailure(this.message);
@@ -44,6 +46,11 @@ class ChatService {
   static const int maxNicknameLength = 40;
   static const int maxGroupNameLength = 48;
   static const int maxGroupPhotoBytes = 5 * 1024 * 1024; // 5 MB
+  static const int maxImageAttachmentBytes = 10 * 1024 * 1024; // 10 MB
+  static const int maxVoiceAttachmentBytes = 10 * 1024 * 1024; // 10 MB
+  static const int maxFileAttachmentBytes = 10 * 1024 * 1024; // 10 MB
+  static const int maxVoiceDurationMs = 5 * 60 * 1000; // 5 minutes
+  static const int maxWaveformSamples = 48;
 
   /// Uploads a group photo to Cloudinary and updates `groupPhotoUrl` on
   /// `chats/{chatId}`.
@@ -67,7 +74,8 @@ class ChatService {
       final result = await CloudinaryService().uploadImage(
         bytes: bytes,
         uploadPreset: CloudinaryConfig.avatarUploadPreset,
-        filename: 'group_${chatId}_${DateTime.now().millisecondsSinceEpoch}.$extension',
+        filename:
+            'group_${chatId}_${DateTime.now().millisecondsSinceEpoch}.$extension',
         folder: 'convo/groups/$chatId',
       );
 
@@ -208,16 +216,18 @@ class ChatService {
           throw const ChatFailure('Group chat not found.');
         }
         final data = snap.data() ?? const <String, dynamic>{};
-        final participants = (data['participantIds'] is List
-                ? (data['participantIds'] as List).whereType<String>()
-                : const <String>[])
-            .where((id) => id != memberUid)
-            .toList();
-        final admins = (data['adminIds'] is List
-                ? (data['adminIds'] as List).whereType<String>()
-                : const <String>[])
-            .where((id) => id != memberUid)
-            .toList();
+        final participants =
+            (data['participantIds'] is List
+                    ? (data['participantIds'] as List).whereType<String>()
+                    : const <String>[])
+                .where((id) => id != memberUid)
+                .toList();
+        final admins =
+            (data['adminIds'] is List
+                    ? (data['adminIds'] as List).whereType<String>()
+                    : const <String>[])
+                .where((id) => id != memberUid)
+                .toList();
         final info = Map<String, dynamic>.from(
           data['participantInfo'] is Map
               ? data['participantInfo'] as Map
@@ -677,9 +687,11 @@ class ChatService {
 
   /// Atomically appends a text message to a group chat and increments unread
   /// counts for all other members in the group.
+  /// Atomically appends a text or link message to a group chat.
   Future<void> sendGroupTextMessage({
     required String chatId,
     required String text,
+    MessageLinkPreview? linkPreview,
   }) async {
     final currentUid = _auth.currentUser?.uid;
     if (currentUid == null) {
@@ -689,8 +701,371 @@ class ChatService {
     final trimmed = text.trim();
     if (trimmed.isEmpty) return;
 
+    final resolved = _resolveTextOrLink(trimmed, linkPreview);
+    await _commitGroupMessage(
+      chatId: chatId,
+      currentUid: currentUid,
+      type: resolved.type,
+      text: trimmed,
+      linkPreview: resolved.linkPreview,
+    );
+  }
+
+  /// Atomically appends a text or link message to a direct chat.
+  Future<void> sendTextMessage({
+    required String chatId,
+    required String peerUid,
+    required String text,
+    MessageLinkPreview? linkPreview,
+  }) async {
+    final currentUid = _auth.currentUser?.uid;
+    if (currentUid == null) {
+      throw const ChatFailure('Please sign in to send messages.');
+    }
+
+    final trimmed = text.trim();
+    if (trimmed.isEmpty) return;
+
+    final resolved = _resolveTextOrLink(trimmed, linkPreview);
+    await _commitDirectMessage(
+      chatId: chatId,
+      peerUid: peerUid,
+      currentUid: currentUid,
+      type: resolved.type,
+      text: trimmed,
+      linkPreview: resolved.linkPreview,
+    );
+  }
+
+  /// Uploads an image to Cloudinary and sends it to a direct or group chat.
+  Future<void> sendImageMessage({
+    required String chatId,
+    required bool isGroup,
+    required Uint8List bytes,
+    String? peerUid,
+    String caption = '',
+    String extension = 'jpg',
+    String mimeType = 'image/jpeg',
+    int? width,
+    int? height,
+    String? uploadPreset,
+  }) async {
+    final currentUid = _requireSendContext(isGroup: isGroup, peerUid: peerUid);
+    if (bytes.isEmpty) throw const ChatFailure('Selected image is empty.');
+    if (bytes.length > maxImageAttachmentBytes) {
+      throw const ChatFailure('Images must be 10 MB or smaller.');
+    }
+
+    await _preFlightCanSend(
+      chatId: chatId,
+      currentUid: currentUid,
+      isGroup: isGroup,
+    );
+
+    final safeExt = extension.replaceAll('.', '').trim().toLowerCase();
+    final filename =
+        'img_${DateTime.now().millisecondsSinceEpoch}.${safeExt.isEmpty ? 'jpg' : safeExt}';
+
+    try {
+      final result = await CloudinaryService().uploadImage(
+        bytes: bytes,
+        uploadPreset: uploadPreset ?? CloudinaryConfig.avatarUploadPreset,
+        filename: filename,
+        folder: 'convo/chats/$chatId/images',
+      );
+
+      final attachment = MessageAttachment(
+        url: result.secureUrl,
+        publicId: result.publicId,
+        fileName: filename,
+        mimeType: mimeType,
+        sizeBytes: result.sizeBytes ?? bytes.length,
+        width: result.width ?? width,
+        height: result.height ?? height,
+      );
+
+      await _commitByTarget(
+        chatId: chatId,
+        currentUid: currentUid,
+        isGroup: isGroup,
+        peerUid: peerUid,
+        type: ChatMessageType.image,
+        text: caption.trim(),
+        attachment: attachment,
+      );
+    } on CloudinaryFailure catch (e) {
+      throw ChatFailure(e.message);
+    }
+  }
+
+  /// Uploads a recorded voice note to Cloudinary (`video` resource type) and
+  /// sends it to a direct or group chat.
+  Future<void> sendVoiceMessage({
+    required String chatId,
+    required bool isGroup,
+    required Uint8List bytes,
+    required int durationMs,
+    String? peerUid,
+    String extension = 'm4a',
+    String mimeType = 'audio/mp4',
+    List<double> waveform = const <double>[],
+    String? uploadPreset,
+  }) async {
+    final currentUid = _requireSendContext(isGroup: isGroup, peerUid: peerUid);
+    if (bytes.isEmpty) throw const ChatFailure('Voice recording is empty.');
+    if (bytes.length > maxVoiceAttachmentBytes) {
+      throw const ChatFailure('Voice messages must be 10 MB or smaller.');
+    }
+    if (durationMs > maxVoiceDurationMs) {
+      throw const ChatFailure('Voice messages must be 5 minutes or shorter.');
+    }
+
+    await _preFlightCanSend(
+      chatId: chatId,
+      currentUid: currentUid,
+      isGroup: isGroup,
+    );
+
+    final safeExt = extension.replaceAll('.', '').trim().toLowerCase();
+    final filename =
+        'voice_${DateTime.now().millisecondsSinceEpoch}.${safeExt.isEmpty ? 'm4a' : safeExt}';
+
+    try {
+      final result = await CloudinaryService().uploadAudio(
+        bytes: bytes,
+        uploadPreset: uploadPreset ?? CloudinaryConfig.avatarUploadPreset,
+        filename: filename,
+        folder: 'convo/chats/$chatId/voice',
+      );
+
+      final attachment = MessageAttachment(
+        url: result.secureUrl,
+        publicId: result.publicId,
+        fileName: filename,
+        mimeType: mimeType,
+        sizeBytes: result.sizeBytes ?? bytes.length,
+        durationMs: result.durationMs ?? durationMs,
+        waveform: _normalizeWaveform(waveform),
+      );
+
+      await _commitByTarget(
+        chatId: chatId,
+        currentUid: currentUid,
+        isGroup: isGroup,
+        peerUid: peerUid,
+        type: ChatMessageType.voice,
+        text: '',
+        attachment: attachment,
+      );
+    } on CloudinaryFailure catch (e) {
+      throw ChatFailure(e.message);
+    }
+  }
+
+  /// Uploads a document/file to Cloudinary (`raw` resource type) and sends it
+  /// to a direct or group chat.
+  Future<void> sendFileMessage({
+    required String chatId,
+    required bool isGroup,
+    required Uint8List bytes,
+    required String fileName,
+    String? peerUid,
+    String caption = '',
+    String mimeType = 'application/octet-stream',
+    String? uploadPreset,
+  }) async {
+    final currentUid = _requireSendContext(isGroup: isGroup, peerUid: peerUid);
+    if (bytes.isEmpty) throw const ChatFailure('Selected file is empty.');
+    if (bytes.length > maxFileAttachmentBytes) {
+      throw const ChatFailure('Files must be 10 MB or smaller.');
+    }
+
+    await _preFlightCanSend(
+      chatId: chatId,
+      currentUid: currentUid,
+      isGroup: isGroup,
+    );
+
+    final cleanName = fileName.trim().isEmpty
+        ? 'file_${DateTime.now().millisecondsSinceEpoch}'
+        : fileName.trim();
+
+    try {
+      final result = await CloudinaryService().uploadRawFile(
+        bytes: bytes,
+        uploadPreset: uploadPreset ?? CloudinaryConfig.avatarUploadPreset,
+        filename: cleanName,
+        folder: 'convo/chats/$chatId/files',
+      );
+
+      final attachment = MessageAttachment(
+        url: result.secureUrl,
+        publicId: result.publicId,
+        fileName: cleanName,
+        mimeType: mimeType,
+        sizeBytes: result.sizeBytes ?? bytes.length,
+      );
+
+      await _commitByTarget(
+        chatId: chatId,
+        currentUid: currentUid,
+        isGroup: isGroup,
+        peerUid: peerUid,
+        type: ChatMessageType.file,
+        text: caption.trim(),
+        attachment: attachment,
+      );
+    } on CloudinaryFailure catch (e) {
+      throw ChatFailure(e.message);
+    }
+  }
+
+  // --- Shared private helpers for message sending ---
+
+  String _requireSendContext({required bool isGroup, String? peerUid}) {
+    final currentUid = _auth.currentUser?.uid;
+    if (currentUid == null) {
+      throw const ChatFailure('Please sign in to send messages.');
+    }
+    if (!isGroup && (peerUid == null || peerUid.trim().isEmpty)) {
+      throw const ChatFailure('Invalid recipient.');
+    }
+    return currentUid;
+  }
+
+  ({ChatMessageType type, MessageLinkPreview? linkPreview}) _resolveTextOrLink(
+    String trimmed,
+    MessageLinkPreview? providedPreview,
+  ) {
+    if (providedPreview != null && providedPreview.url.trim().isNotEmpty) {
+      return (type: ChatMessageType.link, linkPreview: providedPreview);
+    }
+
+    final firstUrl = UrlUtils.extractFirstUrl(trimmed);
+    if (firstUrl != null) {
+      return (
+        type: ChatMessageType.link,
+        linkPreview: MessageLinkPreview(
+          url: firstUrl,
+          domain: UrlUtils.displayDomain(firstUrl),
+        ),
+      );
+    }
+
+    return (type: ChatMessageType.text, linkPreview: null);
+  }
+
+  Future<void> _preFlightCanSend({
+    required String chatId,
+    required String currentUid,
+    required bool isGroup,
+  }) async {
+    try {
+      final snap = await _chats.doc(chatId).get();
+      if (!snap.exists) {
+        throw ChatFailure(
+          isGroup ? 'Group chat not found.' : 'Conversation not found.',
+        );
+      }
+      final data = snap.data() ?? const <String, dynamic>{};
+
+      if (isGroup) {
+        final rawParticipants = data['participantIds'];
+        final participants = rawParticipants is List
+            ? rawParticipants.whereType<String>()
+            : const <String>[];
+        if (!participants.contains(currentUid)) {
+          throw const ChatFailure('You are no longer a member of this group.');
+        }
+        return;
+      }
+
+      final lastText = (data['lastMessageText'] as String?) ?? '';
+      final status = ChatRequestStatus.fromValue(
+        data['requestStatus'] as String?,
+        hasMessages: lastText.isNotEmpty,
+      );
+      final initiatedBy = (data['initiatedBy'] as String?) ?? '';
+
+      if (status == ChatRequestStatus.declined) {
+        throw const ChatFailure(
+          'This conversation is no longer accepting messages.',
+        );
+      }
+      if (status == ChatRequestStatus.pending && initiatedBy != currentUid) {
+        throw const ChatFailure('Accept this message request before replying.');
+      }
+    } on ChatFailure {
+      rethrow;
+    } on FirebaseException catch (e) {
+      throw ChatFailure(_mapFirebaseError(e));
+    }
+  }
+
+  Future<void> _commitByTarget({
+    required String chatId,
+    required String currentUid,
+    required bool isGroup,
+    required String? peerUid,
+    required ChatMessageType type,
+    required String text,
+    MessageAttachment? attachment,
+    MessageLinkPreview? linkPreview,
+  }) {
+    if (isGroup) {
+      return _commitGroupMessage(
+        chatId: chatId,
+        currentUid: currentUid,
+        type: type,
+        text: text,
+        attachment: attachment,
+        linkPreview: linkPreview,
+      );
+    }
+    return _commitDirectMessage(
+      chatId: chatId,
+      peerUid: peerUid!,
+      currentUid: currentUid,
+      type: type,
+      text: text,
+      attachment: attachment,
+      linkPreview: linkPreview,
+    );
+  }
+
+  Map<String, dynamic> _buildMessagePayload({
+    required String senderId,
+    required ChatMessageType type,
+    required String text,
+    MessageAttachment? attachment,
+    MessageLinkPreview? linkPreview,
+  }) {
+    return <String, dynamic>{
+      'senderId': senderId,
+      'type': type.value,
+      'text': text,
+      if (attachment != null) 'attachment': attachment.toMap(),
+      if (linkPreview != null) 'linkPreview': linkPreview.toMap(),
+      'createdAt': FieldValue.serverTimestamp(),
+    };
+  }
+
+  Future<void> _commitGroupMessage({
+    required String chatId,
+    required String currentUid,
+    required ChatMessageType type,
+    required String text,
+    MessageAttachment? attachment,
+    MessageLinkPreview? linkPreview,
+  }) async {
     final chatRef = _chats.doc(chatId);
     final messageRef = chatRef.collection('messages').doc();
+    final preview = ChatMessage.buildPreviewLabel(
+      type: type,
+      text: text,
+      attachment: attachment,
+      linkPreview: linkPreview,
+    );
 
     try {
       await _db.runTransaction((tx) async {
@@ -715,51 +1090,57 @@ class ChatService {
           if (uid == currentUid) {
             unreadCounts[uid] = 0;
           } else {
-            final currentCount =
-                rawUnread is Map && rawUnread[uid] is num
+            final currentCount = rawUnread is Map && rawUnread[uid] is num
                 ? (rawUnread[uid] as num).toInt()
                 : 0;
             unreadCounts[uid] = currentCount + 1;
           }
         }
 
-        tx.set(messageRef, {
-          'senderId': currentUid,
-          'type': 'text',
-          'text': trimmed,
-          'createdAt': FieldValue.serverTimestamp(),
-        });
+        tx.set(
+          messageRef,
+          _buildMessagePayload(
+            senderId: currentUid,
+            type: type,
+            text: text,
+            attachment: attachment,
+            linkPreview: linkPreview,
+          ),
+        );
 
         tx.update(chatRef, {
-          'lastMessageText': trimmed,
+          'lastMessageText': preview,
+          'lastMessageType': type.value,
           'lastMessageSenderId': currentUid,
           'lastMessageAt': FieldValue.serverTimestamp(),
           'updatedAt': FieldValue.serverTimestamp(),
           'unreadCounts': unreadCounts,
         });
       });
+    } on ChatFailure {
+      rethrow;
     } on FirebaseException catch (e) {
       throw ChatFailure(_mapFirebaseError(e));
     }
   }
 
-  /// Atomically appends a text message, transitions `none` -> `pending` on the
-  /// first message, and prevents replies until the recipient accepts.
-  Future<void> sendTextMessage({
+  Future<void> _commitDirectMessage({
     required String chatId,
     required String peerUid,
+    required String currentUid,
+    required ChatMessageType type,
     required String text,
+    MessageAttachment? attachment,
+    MessageLinkPreview? linkPreview,
   }) async {
-    final currentUid = _auth.currentUser?.uid;
-    if (currentUid == null) {
-      throw const ChatFailure('Please sign in to send messages.');
-    }
-
-    final trimmed = text.trim();
-    if (trimmed.isEmpty) return;
-
     final chatRef = _chats.doc(chatId);
     final messageRef = chatRef.collection('messages').doc();
+    final preview = ChatMessage.buildPreviewLabel(
+      type: type,
+      text: text,
+      attachment: attachment,
+      linkPreview: linkPreview,
+    );
 
     try {
       await _db.runTransaction((tx) async {
@@ -787,15 +1168,20 @@ class ChatService {
           );
         }
 
-        tx.set(messageRef, {
-          'senderId': currentUid,
-          'type': 'text',
-          'text': trimmed,
-          'createdAt': FieldValue.serverTimestamp(),
-        });
+        tx.set(
+          messageRef,
+          _buildMessagePayload(
+            senderId: currentUid,
+            type: type,
+            text: text,
+            attachment: attachment,
+            linkPreview: linkPreview,
+          ),
+        );
 
         final updates = <String, Object?>{
-          'lastMessageText': trimmed,
+          'lastMessageText': preview,
+          'lastMessageType': type.value,
           'lastMessageSenderId': currentUid,
           'lastMessageAt': FieldValue.serverTimestamp(),
           'updatedAt': FieldValue.serverTimestamp(),
@@ -815,6 +1201,25 @@ class ChatService {
     } on FirebaseException catch (e) {
       throw ChatFailure(_mapFirebaseError(e));
     }
+  }
+
+  List<double> _normalizeWaveform(List<double> samples) {
+    if (samples.isEmpty) return const <double>[];
+    final clamped = samples
+        .map((v) => double.parse(v.clamp(0.05, 1.0).toStringAsFixed(2)))
+        .toList();
+    if (clamped.length <= maxWaveformSamples) return clamped;
+
+    final step = clamped.length / maxWaveformSamples;
+    return List<double>.generate(maxWaveformSamples, (i) {
+      final start = (i * step).floor();
+      final end = ((i + 1) * step).floor().clamp(start + 1, clamped.length);
+      var peak = 0.0;
+      for (var j = start; j < end; j++) {
+        if (clamped[j] > peak) peak = clamped[j];
+      }
+      return double.parse(peak.toStringAsFixed(2));
+    });
   }
 
   /// Accepts a pending (or previously self-declined) message request.
@@ -923,7 +1328,10 @@ class ChatService {
     final existing = message.reactionFor(currentUid);
     final isRemoving = existing == cleanEmoji;
 
-    final messageRef = _chats.doc(chatId).collection('messages').doc(message.id);
+    final messageRef = _chats
+        .doc(chatId)
+        .collection('messages')
+        .doc(message.id);
 
     try {
       await messageRef.update({
@@ -938,7 +1346,10 @@ class ChatService {
     if (authorUid.isEmpty || authorUid == currentUid) return;
 
     final notifId = 'msg_react_${chatId}_${message.id}_$currentUid';
-    final notifRef = _users.doc(authorUid).collection('notifications').doc(notifId);
+    final notifRef = _users
+        .doc(authorUid)
+        .collection('notifications')
+        .doc(notifId);
 
     try {
       if (isRemoving) {
@@ -947,9 +1358,9 @@ class ChatService {
       }
 
       final mySummary = await _fetchMySummary(currentUser);
-      final trimmedText = message.text.trim();
-      final preview = trimmedText.isNotEmpty
-          ? '"${trimmedText.length > 90 ? '${trimmedText.substring(0, 90)}…' : trimmedText}"'
+      final label = message.previewLabel.trim();
+      final preview = label.isNotEmpty
+          ? '"${label.length > 90 ? '${label.substring(0, 90)}…' : label}"'
           : null;
 
       await notifRef.set({

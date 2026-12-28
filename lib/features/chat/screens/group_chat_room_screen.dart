@@ -13,7 +13,12 @@ import '../models/chat_message.dart';
 import '../models/chat_preference.dart';
 import '../models/chat_theme_option.dart';
 import '../models/chat_thread.dart';
+import '../models/message_attachment.dart';
+import '../services/chat_attachment_controller.dart';
 import '../services/chat_service.dart';
+import '../widgets/attachments/organisms/attachment_picker_sheet.dart';
+import '../widgets/attachments/organisms/full_screen_image_viewer.dart';
+import '../widgets/attachments/organisms/mic_permission_dialog.dart';
 import '../widgets/chat_composer_bar.dart';
 import '../widgets/chat_date_separator.dart';
 import '../widgets/group/molecules/group_chat_app_bar.dart';
@@ -34,12 +39,14 @@ class GroupChatRoomScreen extends StatefulWidget {
   State<GroupChatRoomScreen> createState() => _GroupChatRoomScreenState();
 }
 
-class _GroupChatRoomScreenState extends State<GroupChatRoomScreen> {
+class _GroupChatRoomScreenState extends State<GroupChatRoomScreen>
+    with WidgetsBindingObserver {
   final ChatService _chatService = ChatService();
   final ProfileService _profileService = ProfileService();
   final TextEditingController _composerController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
 
+  late final ChatAttachmentController _attachments;
   late final Stream<ChatThread?> _threadStream;
   late final Stream<List<ChatMessage>> _messagesStream;
   late final Stream<ChatPreference> _prefStream;
@@ -50,16 +57,31 @@ class _GroupChatRoomScreenState extends State<GroupChatRoomScreen> {
 
   String? _currentUid;
   String? _lastMarkedMessageId;
-  bool _hasDraft = false;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _currentUid = FirebaseAuth.instance.currentUser?.uid;
     _threadStream = _chatService.streamChatThread(widget.chatId);
     _messagesStream = _chatService.streamMessages(widget.chatId);
     _prefStream = _chatService.streamChatPreference(widget.chatId);
-    _composerController.addListener(_handleDraftChanged);
+
+    _attachments = ChatAttachmentController(
+      chatService: _chatService,
+      composerController: _composerController,
+      isGroup: true,
+      getChatId: () => widget.chatId,
+      getCurrentUid: () => _currentUid,
+      onScrollToBottom: _scrollToBottom,
+      onError: (msg) {
+        if (mounted) AppSnackBar.showError(context, msg);
+      },
+      onPermissionPermanentlyDenied: (msg) {
+        if (mounted) showMicPermissionDialog(context, msg);
+      },
+    );
+
     _chatService.markChatRead(widget.chatId);
 
     if (widget.initialThread != null) {
@@ -72,23 +94,38 @@ class _GroupChatRoomScreenState extends State<GroupChatRoomScreen> {
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _attachments.handleAppLifecycleState(state);
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _presenceRefreshTimer?.cancel();
     for (final sub in _profileSubs.values) {
       sub.cancel();
     }
     _profileSubs.clear();
-    _composerController.removeListener(_handleDraftChanged);
+    _attachments.dispose();
     _composerController.dispose();
     _scrollController.dispose();
     super.dispose();
   }
 
-  void _handleDraftChanged() {
-    final hasText = _composerController.text.trim().isNotEmpty;
-    if (hasText != _hasDraft) {
-      setState(() => _hasDraft = hasText);
+  void _scrollToBottom() {
+    if (_scrollController.hasClients && _scrollController.offset > 0) {
+      _scrollController.animateTo(
+        0,
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOut,
+      );
     }
+  }
+
+  Future<void> _handleAttachPressed() async {
+    final action = await showAttachmentPickerSheet(context);
+    if (action == null || !mounted) return;
+    await _attachments.pickFromAction(action);
   }
 
   void _syncMemberSubscriptions(List<String> memberIds) {
@@ -103,13 +140,10 @@ class _GroupChatRoomScreenState extends State<GroupChatRoomScreen> {
 
     for (final uid in targetSet) {
       if (_profileSubs.containsKey(uid)) continue;
-      _profileSubs[uid] = _profileService.streamProfile(uid).listen(
-        (profile) {
-          if (!mounted || profile == null) return;
-          setState(() => _liveProfiles[uid] = profile);
-        },
-        onError: (_) {},
-      );
+      _profileSubs[uid] = _profileService.streamProfile(uid).listen((profile) {
+        if (!mounted || profile == null) return;
+        setState(() => _liveProfiles[uid] = profile);
+      }, onError: (_) {});
     }
   }
 
@@ -136,42 +170,6 @@ class _GroupChatRoomScreenState extends State<GroupChatRoomScreen> {
     return count;
   }
 
-  Future<void> _handleSend() async {
-    final text = _composerController.text.trim();
-    if (text.isEmpty) return;
-
-    _composerController.clear();
-    if (_scrollController.hasClients && _scrollController.offset > 0) {
-      _scrollController.animateTo(
-        0,
-        duration: const Duration(milliseconds: 220),
-        curve: Curves.easeOut,
-      );
-    }
-
-    try {
-      await _chatService.sendGroupTextMessage(
-        chatId: widget.chatId,
-        text: text,
-      );
-    } on ChatFailure catch (e) {
-      if (!mounted) return;
-      if (_composerController.text.trim().isEmpty) {
-        _composerController.text = text;
-        _composerController.selection = TextSelection.fromPosition(
-          TextPosition(offset: text.length),
-        );
-      }
-      AppSnackBar.showError(context, e.message);
-    } catch (_) {
-      if (!mounted) return;
-      if (_composerController.text.trim().isEmpty) {
-        _composerController.text = text;
-      }
-      AppSnackBar.showError(context, 'Failed to send message.');
-    }
-  }
-
   Future<void> _handleToggleReaction(ChatMessage message, String emoji) async {
     try {
       await _chatService.toggleMessageReaction(
@@ -189,12 +187,13 @@ class _GroupChatRoomScreenState extends State<GroupChatRoomScreen> {
   }
 
   Future<void> _openGroupInfo(ChatThread thread, ChatThemeOption theme) async {
+    await _attachments.stopMedia();
+    if (!mounted) return;
+
     final exited = await Navigator.of(context).push<bool>(
       MaterialPageRoute<bool>(
-        builder: (_) => GroupChatInfoScreen(
-          chatId: widget.chatId,
-          initialThread: thread,
-        ),
+        builder: (_) =>
+            GroupChatInfoScreen(chatId: widget.chatId, initialThread: thread),
       ),
     );
     if (exited == true && mounted) {
@@ -241,7 +240,9 @@ class _GroupChatRoomScreenState extends State<GroupChatRoomScreen> {
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: accent.withValues(alpha: context.isDarkMode ? 0.18 : 0.12),
+                color: accent.withValues(
+                  alpha: context.isDarkMode ? 0.18 : 0.12,
+                ),
               ),
               child: Icon(Icons.groups_rounded, size: 34, color: accent),
             ),
@@ -327,88 +328,136 @@ class _GroupChatRoomScreenState extends State<GroupChatRoomScreen> {
 
                             final allMessages =
                                 msgSnapshot.data ?? const <ChatMessage>[];
-                            final messages = allMessages
+                            final visibleServerMessages = allMessages
                                 .where(
                                   (m) =>
                                       preference.isMessageVisible(m.createdAt),
                                 )
                                 .toList();
 
-                            if (messages.isEmpty) {
-                              return _buildEmptyState(palette, thread, accent);
-                            }
+                            _markIncomingReadIfNeeded(visibleServerMessages);
 
-                            _markIncomingReadIfNeeded(messages);
-
-                            return ListView.builder(
-                              controller: _scrollController,
-                              reverse: true,
-                              keyboardDismissBehavior:
-                                  ScrollViewKeyboardDismissBehavior.onDrag,
-                              padding: const EdgeInsets.symmetric(
-                                vertical: AppSpacing.md,
-                              ),
-                              itemCount: messages.length,
-                              itemBuilder: (context, index) {
-                                final msg = messages[index];
-                                final older = index + 1 < messages.length
-                                    ? messages[index + 1]
-                                    : null;
-                                final newer = index - 1 >= 0
-                                    ? messages[index - 1]
-                                    : null;
-
-                                final showDateHeader =
-                                    older == null ||
-                                    !isSameCalendarDay(
-                                      older.createdAt,
-                                      msg.createdAt,
-                                    );
-                                final isFirstInGroup =
-                                    showDateHeader ||
-                                    older.senderId != msg.senderId;
-                                final isLastInGroup =
-                                    newer == null ||
-                                    !isSameCalendarDay(
-                                      newer.createdAt,
-                                      msg.createdAt,
-                                    ) ||
-                                    newer.senderId != msg.senderId;
-
-                                final row = GroupMessageRow(
-                                  key: ValueKey(msg.id),
-                                  message: msg,
-                                  isMine: msg.senderId == _currentUid,
-                                  isFirstInGroup: isFirstInGroup,
-                                  isLastInGroup: isLastInGroup,
-                                  senderName: _senderNameFor(
-                                    thread,
-                                    msg.senderId,
-                                  ),
-                                  senderPhotoUrl: _senderPhotoFor(
-                                    thread,
-                                    msg.senderId,
-                                  ),
-                                  currentUid: _currentUid,
-                                  onReact: (emoji) =>
-                                      _handleToggleReaction(msg, emoji),
-                                  accentColor: accent,
-                                  bubbleGradient: bubbleGradient,
-                                  bubbleEffect: theme.effect,
-                                  bubbleGradientColors: theme.gradientColors,
+                            return ListenableBuilder(
+                              listenable: _attachments.messageListRevision,
+                              builder: (context, _) {
+                                final messages = _attachments.mergeMessages(
+                                  visibleServerMessages,
                                 );
 
-                                if (!showDateHeader) return row;
+                                if (messages.isEmpty) {
+                                  return _buildEmptyState(
+                                    palette,
+                                    thread,
+                                    accent,
+                                  );
+                                }
 
-                                return Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: [
-                                    ChatDateSeparator(
-                                      label: formatChatDateLabel(msg.createdAt),
-                                    ),
-                                    row,
-                                  ],
+                                return ListView.builder(
+                                  controller: _scrollController,
+                                  reverse: true,
+                                  keyboardDismissBehavior:
+                                      ScrollViewKeyboardDismissBehavior.onDrag,
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: AppSpacing.md,
+                                  ),
+                                  itemCount: messages.length,
+                                  itemBuilder: (context, index) {
+                                    final msg = messages[index];
+                                    final older = index + 1 < messages.length
+                                        ? messages[index + 1]
+                                        : null;
+                                    final newer = index - 1 >= 0
+                                        ? messages[index - 1]
+                                        : null;
+
+                                    final showDateHeader =
+                                        older == null ||
+                                        !isSameCalendarDay(
+                                          older.createdAt,
+                                          msg.createdAt,
+                                        );
+                                    final isFirstInGroup =
+                                        showDateHeader ||
+                                        older.senderId != msg.senderId;
+                                    final isLastInGroup =
+                                        newer == null ||
+                                        !isSameCalendarDay(
+                                          newer.createdAt,
+                                          msg.createdAt,
+                                        ) ||
+                                        newer.senderId != msg.senderId;
+
+                                    final row = GroupMessageRow(
+                                      key: ValueKey(msg.id),
+                                      message: msg,
+                                      isMine: msg.senderId == _currentUid,
+                                      isFirstInGroup: isFirstInGroup,
+                                      isLastInGroup: isLastInGroup,
+                                      senderName: _senderNameFor(
+                                        thread,
+                                        msg.senderId,
+                                      ),
+                                      senderPhotoUrl: _senderPhotoFor(
+                                        thread,
+                                        msg.senderId,
+                                      ),
+                                      currentUid: _currentUid,
+                                      onReact: (emoji) =>
+                                          _handleToggleReaction(msg, emoji),
+                                      accentColor: accent,
+                                      bubbleGradient: bubbleGradient,
+                                      bubbleEffect: theme.effect,
+                                      bubbleGradientColors:
+                                          theme.gradientColors,
+                                      playbackController:
+                                          _attachments.playbackController,
+                                      isDownloadingFile: _attachments
+                                          .isDownloadingFile(msg.id),
+                                      onImageTap:
+                                          msg.messageType ==
+                                              ChatMessageType.image
+                                          ? () => showFullScreenImageViewer(
+                                              context,
+                                              imageUrl: msg.attachment?.url,
+                                              localBytes: msg.localBytes,
+                                              heroTag: msg.isPending
+                                                  ? null
+                                                  : 'chat_img_${msg.id}',
+                                              caption: msg.text,
+                                            )
+                                          : null,
+                                      onFileTap: (attachment) =>
+                                          _attachments.openFile(
+                                            messageId: msg.id,
+                                            attachment: attachment,
+                                          ),
+                                      onLinkTap: _attachments.openLink,
+                                      onRetryUpload: msg.isUploadFailed
+                                          ? () => _attachments
+                                                .retryPendingMessage(msg.id)
+                                          : null,
+                                      onAudioError: (_) =>
+                                          AppSnackBar.showError(
+                                            context,
+                                            'Could not play voice message.',
+                                          ),
+                                    );
+
+                                    if (!showDateHeader) return row;
+
+                                    return Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      children: [
+                                        ChatDateSeparator(
+                                          label: formatChatDateLabel(
+                                            msg.createdAt,
+                                          ),
+                                        ),
+                                        row,
+                                      ],
+                                    );
+                                  },
                                 );
                               },
                             );
@@ -419,12 +468,30 @@ class _GroupChatRoomScreenState extends State<GroupChatRoomScreen> {
                   ),
                 ),
               ),
-              ChatComposerBar(
-                controller: _composerController,
-                canSend: _hasDraft,
-                isEnabled: thread != null,
-                accentColor: accent,
-                onSend: _handleSend,
+              ListenableBuilder(
+                listenable: Listenable.merge([
+                  _attachments,
+                  _composerController,
+                ]),
+                builder: (context, _) => ChatComposerBar(
+                  controller: _composerController,
+                  canSend: _composerController.text.trim().isNotEmpty,
+                  isEnabled: thread != null,
+                  accentColor: accent,
+                  onSend: _attachments.send,
+                  onAttachPressed: _handleAttachPressed,
+                  onStartVoiceRecord: _attachments.startVoiceRecording,
+                  onCancelVoiceRecord: _attachments.cancelVoiceRecording,
+                  onStopAndSendVoiceRecord:
+                      _attachments.stopAndSendVoiceRecording,
+                  isRecording: _attachments.isRecording,
+                  recordingDuration: _attachments.recordingDuration,
+                  recordingAmplitudes: _attachments.recordingAmplitudes,
+                  stagedAttachment: _attachments.stagedAttachment,
+                  linkPreview: _attachments.linkPreview,
+                  isLoadingLinkPreview: _attachments.isLoadingLinkPreview,
+                  onDismissPreview: _attachments.dismissPreview,
+                ),
               ),
             ],
           ),

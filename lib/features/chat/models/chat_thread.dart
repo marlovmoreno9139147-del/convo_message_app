@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import 'chat_theme_option.dart';
+import 'message_attachment.dart';
 
 enum ChatRequestStatus {
   none,
@@ -61,6 +62,7 @@ class ChatThread {
     this.respondedBy = '',
     this.respondedAt,
     this.lastMessageText = '',
+    this.lastMessageType = 'text',
     this.lastMessageSenderId = '',
     this.lastMessageAt,
     this.updatedAt,
@@ -81,9 +83,13 @@ class ChatThread {
   final String respondedBy;
   final DateTime? respondedAt;
   final String lastMessageText;
+  final String lastMessageType;
   final String lastMessageSenderId;
   final DateTime? lastMessageAt;
   final DateTime? updatedAt;
+
+  ChatMessageType get parsedLastMessageType =>
+      ChatMessageType.fromValue(lastMessageType);
 
   bool get isGroup => type == 'group';
   bool get hasGroupPhoto => groupPhotoUrl.trim().isNotEmpty;
@@ -209,6 +215,7 @@ class ChatThread {
       respondedBy: (data['respondedBy'] as String?) ?? '',
       respondedAt: rawRespondedAt is Timestamp ? rawRespondedAt.toDate() : null,
       lastMessageText: lastMessageText,
+      lastMessageType: (data['lastMessageType'] as String?) ?? 'text',
       lastMessageSenderId: (data['lastMessageSenderId'] as String?) ?? '',
       lastMessageAt: rawLastMessageAt is Timestamp
           ? rawLastMessageAt.toDate()

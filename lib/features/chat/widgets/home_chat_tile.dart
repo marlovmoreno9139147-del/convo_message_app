@@ -8,6 +8,7 @@ import '../../../shared/widgets/atoms/app_status_dot.dart';
 import '../../chat/models/chat_thread.dart';
 import '../../profile/models/user_profile.dart';
 import '../../profile/services/profile_service.dart';
+import '../models/message_attachment.dart';
 
 const List<String> _shortMonths = [
   'Jan',
@@ -120,6 +121,17 @@ class _HomeChatTileState extends State<HomeChatTile> {
     return sentByMe ? 'You: ${thread.lastMessageText}' : thread.lastMessageText;
   }
 
+  IconData? _previewIconFor(ChatThread thread, bool isDeclined) {
+    if (isDeclined || thread.lastMessageText.isEmpty) return null;
+    return switch (thread.parsedLastMessageType) {
+      ChatMessageType.image => Icons.photo_outlined,
+      ChatMessageType.voice => Icons.mic_none_rounded,
+      ChatMessageType.file => Icons.attach_file_rounded,
+      ChatMessageType.link => Icons.link_rounded,
+      ChatMessageType.text => null,
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
@@ -160,6 +172,7 @@ class _HomeChatTileState extends State<HomeChatTile> {
           isIncomingRequest: isIncomingRequest,
           isOutgoingRequest: isOutgoingRequest,
         );
+        final previewIcon = _previewIconFor(thread, isDeclined);
 
         return InkWell(
           onTap: () => widget.onTap(livePeer),
@@ -219,6 +232,16 @@ class _HomeChatTileState extends State<HomeChatTile> {
                       const SizedBox(height: 3),
                       Row(
                         children: [
+                          if (previewIcon != null) ...[
+                            Icon(
+                              previewIcon,
+                              size: 14,
+                              color: isHighlighted
+                                  ? palette.textPrimary
+                                  : palette.sectionLabel,
+                            ),
+                            const SizedBox(width: 4),
+                          ],
                           Expanded(
                             child: Text(
                               preview,

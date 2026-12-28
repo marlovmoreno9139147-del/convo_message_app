@@ -1,4 +1,8 @@
+import 'dart:typed_data';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
+
+import 'message_attachment.dart';
 
 class ChatMessage {
   const ChatMessage({
@@ -8,6 +12,11 @@ class ChatMessage {
     this.type = 'text',
     this.createdAt,
     this.reactions = const <String, String>{},
+    this.attachment,
+    this.linkPreview,
+    this.uploadStatus = MessageUploadStatus.sent,
+    this.localFilePath,
+    this.localBytes,
   });
 
   final String id;
@@ -21,13 +30,63 @@ class ChatMessage {
   /// Map of `uid -> emoji` representing each participant's reaction.
   final Map<String, String> reactions;
 
-  bool get isPending => createdAt == null;
+  final MessageAttachment? attachment;
+  final MessageLinkPreview? linkPreview;
+
+  /// Client-only fields used while rendering optimistic uploads or retries.
+  final MessageUploadStatus uploadStatus;
+  final String? localFilePath;
+  final Uint8List? localBytes;
+
+  ChatMessageType get messageType => ChatMessageType.fromValue(type);
+
+  bool get isPending =>
+      createdAt == null || uploadStatus == MessageUploadStatus.sending;
+
+  bool get isUploadFailed => uploadStatus == MessageUploadStatus.failed;
+
+  bool get hasAttachment => attachment != null;
+
+  bool get hasLinkPreview => linkPreview != null;
 
   bool get hasReactions => reactions.isNotEmpty;
 
   int get totalReactions => reactions.length;
 
   String? reactionFor(String uid) => reactions[uid];
+
+  /// Single source of truth for thread list previews and notification snippets.
+  String get previewLabel => buildPreviewLabel(
+        type: messageType,
+        text: text,
+        attachment: attachment,
+        linkPreview: linkPreview,
+      );
+
+  static String buildPreviewLabel({
+    required ChatMessageType type,
+    required String text,
+    MessageAttachment? attachment,
+    MessageLinkPreview? linkPreview,
+  }) {
+    final trimmed = text.trim();
+    return switch (type) {
+      ChatMessageType.image => trimmed.isNotEmpty ? trimmed : 'Sent a photo',
+      ChatMessageType.voice =>
+        (attachment?.durationMs ?? 0) > 0
+            ? 'Voice message (${attachment!.formattedDuration})'
+            : 'Voice message',
+      ChatMessageType.file =>
+        (attachment?.fileName.trim().isNotEmpty ?? false)
+            ? 'Sent a file: ${attachment!.fileName.trim()}'
+            : 'Sent a file',
+      ChatMessageType.link =>
+        trimmed.isNotEmpty
+            ? trimmed
+            : (linkPreview?.url ?? 'Shared a link'),
+      ChatMessageType.text => trimmed,
+    };
+  }
 
   /// Returns emoji counts sorted by frequency descending.
   List<MapEntry<String, int>> get reactionCounts {
@@ -48,6 +107,8 @@ class ChatMessage {
     final data = doc.data() ?? const <String, dynamic>{};
     final rawCreatedAt = data['createdAt'];
     final rawReactions = data['reactions'];
+    final rawAttachment = data['attachment'];
+    final rawLinkPreview = data['linkPreview'];
 
     final reactions = <String, String>{};
     if (rawReactions is Map) {
@@ -65,6 +126,15 @@ class ChatMessage {
       type: (data['type'] as String?) ?? 'text',
       createdAt: rawCreatedAt is Timestamp ? rawCreatedAt.toDate() : null,
       reactions: reactions,
+      attachment:
+          rawAttachment is Map
+              ? MessageAttachment.fromMap(rawAttachment)
+              : null,
+      linkPreview:
+          rawLinkPreview is Map
+              ? MessageLinkPreview.fromMap(rawLinkPreview)
+              : null,
+      uploadStatus: MessageUploadStatus.sent,
     );
   }
 }

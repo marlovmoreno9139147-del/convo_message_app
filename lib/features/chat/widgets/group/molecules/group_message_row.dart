@@ -6,6 +6,8 @@ import '../../../../../core/theme/convo_palette.dart';
 import '../../../../../shared/widgets/atoms/app_avatar.dart';
 import '../../../models/chat_message.dart';
 import '../../../models/chat_theme_option.dart';
+import '../../../models/message_attachment.dart';
+import '../../../services/voice_playback_controller.dart';
 import '../../chat_message_bubble.dart';
 
 /// Displays a message bubble inside a group chat. For incoming messages, shows
@@ -26,6 +28,13 @@ class GroupMessageRow extends StatelessWidget {
     this.bubbleGradient,
     this.bubbleEffect = ChatBubbleEffect.none,
     this.bubbleGradientColors,
+    this.playbackController,
+    this.isDownloadingFile = false,
+    this.onImageTap,
+    this.onFileTap,
+    this.onLinkTap,
+    this.onRetryUpload,
+    this.onAudioError,
   });
 
   final ChatMessage message;
@@ -40,6 +49,13 @@ class GroupMessageRow extends StatelessWidget {
   final Gradient? bubbleGradient;
   final ChatBubbleEffect bubbleEffect;
   final List<Color>? bubbleGradientColors;
+  final VoicePlaybackController? playbackController;
+  final bool isDownloadingFile;
+  final VoidCallback? onImageTap;
+  final ValueChanged<MessageAttachment>? onFileTap;
+  final ValueChanged<String>? onLinkTap;
+  final VoidCallback? onRetryUpload;
+  final ValueChanged<Object>? onAudioError;
 
   @override
   Widget build(BuildContext context) {
@@ -56,6 +72,13 @@ class GroupMessageRow extends StatelessWidget {
       bubbleGradient: bubbleGradient,
       bubbleEffect: bubbleEffect,
       bubbleGradientColors: bubbleGradientColors,
+      playbackController: playbackController,
+      isDownloadingFile: isDownloadingFile,
+      onImageTap: onImageTap,
+      onFileTap: onFileTap,
+      onLinkTap: onLinkTap,
+      onRetryUpload: onRetryUpload,
+      onAudioError: onAudioError,
     );
 
     if (isMine) return bubble;
@@ -96,10 +119,7 @@ class GroupMessageRow extends StatelessWidget {
                     ),
                   ),
                 ),
-              Transform.translate(
-                offset: const Offset(-8, 0),
-                child: bubble,
-              ),
+              Transform.translate(offset: const Offset(-8, 0), child: bubble),
             ],
           ),
         ),
