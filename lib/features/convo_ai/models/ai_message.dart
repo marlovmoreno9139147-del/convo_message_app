@@ -17,6 +17,30 @@ class AiMessage {
 
   bool get isUser => role == AiMessageRole.user;
   bool get isAssistant => role == AiMessageRole.assistant;
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'role': role.name,
+    'text': text,
+    'createdAt': createdAt.toIso8601String(),
+    'isError': isError,
+  };
+
+  factory AiMessage.fromJson(Map<String, dynamic> json) {
+    final rawRole = json['role'] as String?;
+    final rawDate = json['createdAt'] as String?;
+    return AiMessage(
+      id: (json['id'] as String?) ?? '',
+      role: rawRole == AiMessageRole.user.name
+          ? AiMessageRole.user
+          : AiMessageRole.assistant,
+      text: (json['text'] as String?) ?? '',
+      createdAt: rawDate != null
+          ? (DateTime.tryParse(rawDate) ?? DateTime.now())
+          : DateTime.now(),
+      isError: json['isError'] == true,
+    );
+  }
 }
 
 class AiPromptSuggestion {

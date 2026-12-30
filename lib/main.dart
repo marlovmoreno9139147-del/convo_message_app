@@ -1,4 +1,6 @@
+import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart' show debugPrint, kDebugMode, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -14,6 +16,7 @@ import 'core/theme/theme_controller.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  await _activateAppCheck();
   await ThemeController.instance.load();
   PresenceService.instance.start();
   SystemChrome.setSystemUIOverlayStyle(
@@ -26,6 +29,24 @@ Future<void> main() async {
     ),
   );
   runApp(const ConvoApp());
+}
+
+Future<void> _activateAppCheck() async {
+  // Web requires a reCAPTCHA site key configured in Firebase Console.
+  if (kIsWeb) return;
+
+  try {
+    await FirebaseAppCheck.instance.activate(
+      providerAndroid: kDebugMode
+          ? const AndroidDebugProvider()
+          : const AndroidPlayIntegrityProvider(),
+      providerApple: kDebugMode
+          ? const AppleDebugProvider()
+          : const AppleDeviceCheckProvider(),
+    );
+  } catch (e) {
+    debugPrint('Firebase App Check activation skipped: $e');
+  }
 }
 
 class ConvoApp extends StatelessWidget {

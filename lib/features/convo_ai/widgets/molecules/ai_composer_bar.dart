@@ -134,7 +134,7 @@ class AiComposerBar extends StatelessWidget {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    'AI responses may be inaccurate. Ready for Firebase AI Logic.',
+                    'Convo AI can make mistakes. Verify important info.',
                     textAlign: TextAlign.center,
                     style: AppTextStyles.captionMuted.copyWith(
                       fontSize: 10.5,

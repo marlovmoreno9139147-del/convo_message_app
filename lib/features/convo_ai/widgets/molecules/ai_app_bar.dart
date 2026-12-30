@@ -88,11 +88,13 @@ class AiAppBar extends StatelessWidget {
                     ),
                     IconButton(
                       onPressed: canReset ? onNewChat : null,
-                      tooltip: 'New conversation',
+                      tooltip: 'Delete chat',
                       icon: Icon(
-                        Icons.edit_square,
-                        size: 20,
-                        color: canReset ? palette.textPrimary : palette.textMuted,
+                        Icons.delete_outline_rounded,
+                        size: 22,
+                        color: canReset
+                            ? palette.dangerText
+                            : palette.textMuted,
                       ),
                     ),
                   ],

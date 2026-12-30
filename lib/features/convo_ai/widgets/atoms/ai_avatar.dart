@@ -1,32 +1,36 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/constants/app_assets.dart';
+import '../../../../core/theme/convo_palette.dart';
+
 class AiAvatar extends StatelessWidget {
-  const AiAvatar({
-    super.key,
-    this.size = 38,
-    this.showGlow = false,
-  });
+  const AiAvatar({super.key, this.size = 38, this.showGlow = false});
 
   final double size;
   final bool showGlow;
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
+
     return Container(
       width: size,
       height: size,
+      padding: EdgeInsets.all(size * 0.10),
       alignment: Alignment.center,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        gradient: const LinearGradient(
-          colors: [Color(0xFF3B82F6), Color(0xFF6366F1), Color(0xFFA855F7)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
+        color: context.isDarkMode ? const Color(0xFF162032) : Colors.white,
+        border: Border.all(
+          color: palette.primary.withValues(
+            alpha: context.isDarkMode ? 0.55 : 0.35,
+          ),
+          width: size >= 52 ? 2.0 : 1.3,
         ),
         boxShadow: showGlow
             ? [
                 BoxShadow(
-                  color: const Color(0xFF6366F1).withValues(alpha: 0.35),
+                  color: palette.primary.withValues(alpha: 0.30),
                   blurRadius: 18,
                   spreadRadius: 1,
                   offset: const Offset(0, 4),
@@ -34,11 +38,7 @@ class AiAvatar extends StatelessWidget {
               ]
             : null,
       ),
-      child: Icon(
-        Icons.auto_awesome_rounded,
-        size: size * 0.52,
-        color: Colors.white,
-      ),
+      child: Image.asset(AppAssets.logo, fit: BoxFit.contain),
     );
   }
 }
