@@ -25,6 +25,7 @@ import '../models/chat_thread.dart';
 import '../services/chat_service.dart';
 import '../widgets/chat_nicknames_sheet.dart';
 import '../widgets/chat_theme_picker_sheet.dart';
+import '../widgets/media/chat_media_section.dart';
 import 'chat_search_screen.dart';
 
 /// Full-frame conversation details screen pushed from `ChatRoomScreen`.
@@ -530,6 +531,13 @@ class _ChatInfoScreenState extends State<ChatInfoScreen> {
                                                 ],
                                               ),
                                             ],
+                                            const SizedBox(
+                                              height: AppSpacing.lg,
+                                            ),
+                                            ChatMediaSection(
+                                              chatId: widget.chatId,
+                                              preference: pref,
+                                            ),
                                             const SizedBox(
                                               height: AppSpacing.lg,
                                             ),

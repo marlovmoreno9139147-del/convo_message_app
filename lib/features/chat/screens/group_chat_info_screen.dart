@@ -21,6 +21,7 @@ import '../models/chat_thread.dart';
 import '../services/chat_service.dart';
 import '../widgets/chat_theme_picker_sheet.dart';
 import '../widgets/group/organisms/group_add_members_sheet.dart';
+import '../widgets/media/chat_media_section.dart';
 import 'chat_room_screen.dart';
 import 'chat_search_screen.dart';
 
@@ -947,6 +948,13 @@ class _GroupChatInfoScreenState extends State<GroupChatInfoScreen> {
                                   ],
                                 ),
                               ],
+                            ),
+                            const SizedBox(height: AppSpacing.lg),
+
+                            // Media sent container (Images, Docs, Links)
+                            ChatMediaSection(
+                              chatId: widget.chatId,
+                              preference: pref,
                             ),
                             const SizedBox(height: AppSpacing.lg),
 

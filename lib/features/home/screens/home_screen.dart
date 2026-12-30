@@ -18,6 +18,7 @@ import '../../chat/screens/chat_room_screen.dart';
 import '../../chat/screens/create_group_chat_screen.dart';
 import '../../chat/screens/group_chat_room_screen.dart';
 import '../../chat/screens/new_chat_screen.dart';
+import '../../convo_ai/screens/convo_ai_screen.dart';
 import '../../chat/services/chat_service.dart';
 import '../../friends/models/friend_entry.dart';
 import '../../friends/screens/create_story_screen.dart';
@@ -798,8 +799,11 @@ class _HomeScreenState extends State<HomeScreen>
 
   void _handleConvoAiTap() {
     _closeCreateMenu();
-    // TODO: Navigate to Convo AI chat screen.
-    debugPrint('Convo AI tapped.');
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => const ConvoAiScreen(),
+      ),
+    );
   }
 
   void _handleCreateGroupChatTap() {
