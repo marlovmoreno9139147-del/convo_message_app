@@ -66,6 +66,11 @@ class ChatThread {
     this.lastMessageSenderId = '',
     this.lastMessageAt,
     this.updatedAt,
+    this.pinnedMessageId = '',
+    this.pinnedMessageText = '',
+    this.pinnedMessageSenderId = '',
+    this.pinnedBy = '',
+    this.pinnedAt,
   });
 
   final String chatId;
@@ -87,6 +92,13 @@ class ChatThread {
   final String lastMessageSenderId;
   final DateTime? lastMessageAt;
   final DateTime? updatedAt;
+  final String pinnedMessageId;
+  final String pinnedMessageText;
+  final String pinnedMessageSenderId;
+  final String pinnedBy;
+  final DateTime? pinnedAt;
+
+  bool get hasPinnedMessage => pinnedMessageId.trim().isNotEmpty;
 
   ChatMessageType get parsedLastMessageType =>
       ChatMessageType.fromValue(lastMessageType);
@@ -159,6 +171,7 @@ class ChatThread {
     final rawRespondedAt = data['respondedAt'];
     final rawLastMessageAt = data['lastMessageAt'];
     final rawUpdatedAt = data['updatedAt'];
+    final rawPinnedAt = data['pinnedAt'];
 
     final participantInfo = <String, ChatParticipantInfo>{};
     final rawParticipantInfo = data['participantInfo'];
@@ -221,6 +234,12 @@ class ChatThread {
           ? rawLastMessageAt.toDate()
           : null,
       updatedAt: rawUpdatedAt is Timestamp ? rawUpdatedAt.toDate() : null,
+      pinnedMessageId: (data['pinnedMessageId'] as String?)?.trim() ?? '',
+      pinnedMessageText: (data['pinnedMessageText'] as String?)?.trim() ?? '',
+      pinnedMessageSenderId:
+          (data['pinnedMessageSenderId'] as String?)?.trim() ?? '',
+      pinnedBy: (data['pinnedBy'] as String?)?.trim() ?? '',
+      pinnedAt: rawPinnedAt is Timestamp ? rawPinnedAt.toDate() : null,
     );
   }
 }

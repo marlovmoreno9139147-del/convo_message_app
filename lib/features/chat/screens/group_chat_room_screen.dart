@@ -7,6 +7,7 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/theme/convo_palette.dart';
 import '../../../shared/utils/app_snackbar.dart';
+import '../../notifications/services/push_notification_service.dart';
 import '../../profile/models/user_profile.dart';
 import '../../profile/services/profile_service.dart';
 import '../models/chat_message.dart';
@@ -23,6 +24,7 @@ import '../widgets/chat_composer_bar.dart';
 import '../widgets/chat_date_separator.dart';
 import '../widgets/group/molecules/group_chat_app_bar.dart';
 import '../widgets/group/molecules/group_message_row.dart';
+import '../widgets/pinned_message_banner.dart';
 import 'group_chat_info_screen.dart';
 
 class GroupChatRoomScreen extends StatefulWidget {
@@ -83,6 +85,7 @@ class _GroupChatRoomScreenState extends State<GroupChatRoomScreen>
     );
 
     _chatService.markChatRead(widget.chatId);
+    PushNotificationService.instance.setActiveChatId(widget.chatId);
 
     if (widget.initialThread != null) {
       _syncMemberSubscriptions(widget.initialThread!.participantIds);
@@ -100,6 +103,7 @@ class _GroupChatRoomScreenState extends State<GroupChatRoomScreen>
 
   @override
   void dispose() {
+    PushNotificationService.instance.clearActiveChatId(widget.chatId);
     WidgetsBinding.instance.removeObserver(this);
     _presenceRefreshTimer?.cancel();
     for (final sub in _profileSubs.values) {
@@ -155,6 +159,7 @@ class _GroupChatRoomScreenState extends State<GroupChatRoomScreen>
     if (latest.senderId != currentUid && latest.id != _lastMarkedMessageId) {
       _lastMarkedMessageId = latest.id;
       _chatService.markChatRead(widget.chatId);
+    PushNotificationService.instance.setActiveChatId(widget.chatId);
     }
   }
 
@@ -168,6 +173,75 @@ class _GroupChatRoomScreenState extends State<GroupChatRoomScreen>
       }
     }
     return count;
+  }
+
+  Future<void> _handlePinToggle(ChatMessage message, ChatThread? thread) async {
+    final isPinned = thread?.pinnedMessageId == message.id;
+    try {
+      if (isPinned) {
+        await _chatService.unpinMessage(widget.chatId);
+        if (!mounted) return;
+        AppSnackBar.showSuccess(context, 'Message unpinned.');
+      } else {
+        await _chatService.pinMessage(chatId: widget.chatId, message: message);
+        if (!mounted) return;
+        AppSnackBar.showSuccess(context, 'Message pinned.');
+      }
+    } on ChatFailure catch (e) {
+      if (!mounted) return;
+      AppSnackBar.showError(context, e.message);
+    } catch (_) {
+      if (!mounted) return;
+      AppSnackBar.showError(context, 'Could not update pinned message.');
+    }
+  }
+
+  Future<void> _handleUnpinBanner() async {
+    try {
+      await _chatService.unpinMessage(widget.chatId);
+      if (!mounted) return;
+      AppSnackBar.showSuccess(context, 'Message unpinned.');
+    } on ChatFailure catch (e) {
+      if (!mounted) return;
+      AppSnackBar.showError(context, e.message);
+    } catch (_) {
+      if (!mounted) return;
+      AppSnackBar.showError(context, 'Could not unpin message.');
+    }
+  }
+
+  Future<void> _handleDeleteForMe(ChatMessage message) async {
+    try {
+      await _chatService.deleteMessageForMe(
+        chatId: widget.chatId,
+        messageId: message.id,
+      );
+      if (!mounted) return;
+      AppSnackBar.showSuccess(context, 'Message removed for you.');
+    } on ChatFailure catch (e) {
+      if (!mounted) return;
+      AppSnackBar.showError(context, e.message);
+    } catch (_) {
+      if (!mounted) return;
+      AppSnackBar.showError(context, 'Could not delete message.');
+    }
+  }
+
+  Future<void> _handleDeleteForEveryone(ChatMessage message) async {
+    try {
+      await _chatService.deleteMessageForEveryone(
+        chatId: widget.chatId,
+        message: message,
+      );
+      if (!mounted) return;
+      AppSnackBar.showSuccess(context, 'Message deleted for everyone.');
+    } on ChatFailure catch (e) {
+      if (!mounted) return;
+      AppSnackBar.showError(context, e.message);
+    } catch (_) {
+      if (!mounted) return;
+      AppSnackBar.showError(context, 'Could not delete message.');
+    }
   }
 
   Future<void> _handleToggleReaction(ChatMessage message, String emoji) async {
@@ -305,6 +379,11 @@ class _GroupChatRoomScreenState extends State<GroupChatRoomScreen>
                     ? () => _openGroupInfo(thread, theme)
                     : null,
               ),
+              if (thread != null && thread.hasPinnedMessage)
+                PinnedMessageBanner(
+                  text: thread.pinnedMessageText,
+                  onUnpin: _handleUnpinBanner,
+                ),
               Expanded(
                 child: Center(
                   child: ConstrainedBox(
@@ -331,7 +410,8 @@ class _GroupChatRoomScreenState extends State<GroupChatRoomScreen>
                             final visibleServerMessages = allMessages
                                 .where(
                                   (m) =>
-                                      preference.isMessageVisible(m.createdAt),
+                                      preference.isMessageVisible(m.createdAt) &&
+                                      !m.isDeletedFor(_currentUid),
                                 )
                                 .toList();
 
@@ -402,8 +482,16 @@ class _GroupChatRoomScreenState extends State<GroupChatRoomScreen>
                                         msg.senderId,
                                       ),
                                       currentUid: _currentUid,
+                                      isPinned:
+                                          thread?.pinnedMessageId == msg.id,
                                       onReact: (emoji) =>
                                           _handleToggleReaction(msg, emoji),
+                                      onPinToggle: () =>
+                                          _handlePinToggle(msg, thread),
+                                      onDeleteForMe: () =>
+                                          _handleDeleteForMe(msg),
+                                      onDeleteForEveryone: () =>
+                                          _handleDeleteForEveryone(msg),
                                       accentColor: accent,
                                       bubbleGradient: bubbleGradient,
                                       bubbleEffect: theme.effect,

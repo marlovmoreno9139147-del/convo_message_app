@@ -1383,6 +1383,138 @@ class ChatService {
     }
   }
 
+  /// Hides [messageId] only for the signed-in user without removing it for
+  /// other participants.
+  Future<void> deleteMessageForMe({
+    required String chatId,
+    required String messageId,
+  }) async {
+    final currentUid = _auth.currentUser?.uid;
+    if (currentUid == null) {
+      throw const ChatFailure('Please sign in to delete messages.');
+    }
+
+    try {
+      await _chats
+          .doc(chatId)
+          .collection('messages')
+          .doc(messageId)
+          .update({
+            'deletedFor': FieldValue.arrayUnion([currentUid]),
+          });
+    } on FirebaseException catch (e) {
+      throw ChatFailure(_mapFirebaseError(e));
+    }
+  }
+
+  /// Deletes the sender's message for everyone in the conversation and replaces
+  /// its content with a deleted placeholder.
+  Future<void> deleteMessageForEveryone({
+    required String chatId,
+    required ChatMessage message,
+  }) async {
+    final currentUid = _auth.currentUser?.uid;
+    if (currentUid == null) {
+      throw const ChatFailure('Please sign in to delete messages.');
+    }
+    if (message.senderId != currentUid) {
+      throw const ChatFailure('You can only delete your own messages for everyone.');
+    }
+
+    try {
+      final chatRef = _chats.doc(chatId);
+      final msgRef = chatRef.collection('messages').doc(message.id);
+
+      await msgRef.update({
+        'isDeleted': true,
+        'deletedAt': FieldValue.serverTimestamp(),
+        'text': '',
+        'type': 'text',
+        'attachment': null,
+        'linkPreview': null,
+      });
+
+      final chatSnap = await chatRef.get();
+      if (chatSnap.exists) {
+        final data = chatSnap.data() ?? const <String, dynamic>{};
+        final updates = <String, dynamic>{};
+        if ((data['pinnedMessageId'] as String?) == message.id) {
+          updates['pinnedMessageId'] = null;
+          updates['pinnedMessageText'] = '';
+          updates['pinnedMessageSenderId'] = '';
+          updates['pinnedBy'] = '';
+          updates['pinnedAt'] = null;
+        }
+        final latestSnap = await chatRef
+            .collection('messages')
+            .orderBy('createdAt', descending: true)
+            .limit(1)
+            .get();
+        if (latestSnap.docs.isNotEmpty &&
+            latestSnap.docs.first.id == message.id) {
+          updates['lastMessageText'] = 'Message deleted';
+          updates['lastMessageType'] = 'text';
+        }
+        if (updates.isNotEmpty) {
+          updates['updatedAt'] = FieldValue.serverTimestamp();
+          await chatRef.update(updates);
+        }
+      }
+    } on FirebaseException catch (e) {
+      throw ChatFailure(_mapFirebaseError(e));
+    }
+  }
+
+  /// Pins [message] to the top of the conversation for all participants.
+  Future<void> pinMessage({
+    required String chatId,
+    required ChatMessage message,
+  }) async {
+    final currentUid = _auth.currentUser?.uid;
+    if (currentUid == null) {
+      throw const ChatFailure('Please sign in to pin messages.');
+    }
+    if (message.isDeleted) {
+      throw const ChatFailure('Cannot pin a deleted message.');
+    }
+
+    try {
+      final preview = message.previewLabel.trim();
+      final truncated = preview.length > 200
+          ? '${preview.substring(0, 197)}...'
+          : preview;
+      await _chats.doc(chatId).update({
+        'pinnedMessageId': message.id,
+        'pinnedMessageText': truncated.isNotEmpty ? truncated : 'Pinned message',
+        'pinnedMessageSenderId': message.senderId,
+        'pinnedBy': currentUid,
+        'pinnedAt': FieldValue.serverTimestamp(),
+      });
+    } on FirebaseException catch (e) {
+      throw ChatFailure(_mapFirebaseError(e));
+    }
+  }
+
+  /// Removes the pinned message banner from [chatId].
+  Future<void> unpinMessage(String chatId) async {
+    final currentUid = _auth.currentUser?.uid;
+    if (currentUid == null) {
+      throw const ChatFailure('Please sign in to unpin messages.');
+    }
+
+    try {
+      await _chats.doc(chatId).update({
+        'pinnedMessageId': null,
+        'pinnedMessageText': '',
+        'pinnedMessageSenderId': '',
+        'pinnedBy': '',
+        'pinnedAt': null,
+      });
+    } on FirebaseException catch (e) {
+      throw ChatFailure(_mapFirebaseError(e));
+    }
+  }
+
   /// Resets the current user's unread count (and manual unread flag) for [chatId].
   Future<void> markChatRead(String chatId) async {
     final currentUid = _auth.currentUser?.uid;

@@ -12,6 +12,8 @@ class ChatMessage {
     this.type = 'text',
     this.createdAt,
     this.reactions = const <String, String>{},
+    this.isDeleted = false,
+    this.deletedFor = const <String>[],
     this.attachment,
     this.linkPreview,
     this.uploadStatus = MessageUploadStatus.sent,
@@ -29,6 +31,12 @@ class ChatMessage {
 
   /// Map of `uid -> emoji` representing each participant's reaction.
   final Map<String, String> reactions;
+
+  /// True when the sender deleted this message for everyone.
+  final bool isDeleted;
+
+  /// UIDs of users who chose "Delete for me" on this message.
+  final List<String> deletedFor;
 
   final MessageAttachment? attachment;
   final MessageLinkPreview? linkPreview;
@@ -50,6 +58,9 @@ class ChatMessage {
   bool get hasLinkPreview => linkPreview != null;
 
   bool get hasReactions => reactions.isNotEmpty;
+
+  bool isDeletedFor(String? uid) =>
+      uid != null && uid.isNotEmpty && deletedFor.contains(uid);
 
   int get totalReactions => reactions.length;
 
@@ -107,6 +118,7 @@ class ChatMessage {
     final data = doc.data() ?? const <String, dynamic>{};
     final rawCreatedAt = data['createdAt'];
     final rawReactions = data['reactions'];
+    final rawDeletedFor = data['deletedFor'];
     final rawAttachment = data['attachment'];
     final rawLinkPreview = data['linkPreview'];
 
@@ -126,6 +138,10 @@ class ChatMessage {
       type: (data['type'] as String?) ?? 'text',
       createdAt: rawCreatedAt is Timestamp ? rawCreatedAt.toDate() : null,
       reactions: reactions,
+      isDeleted: data['isDeleted'] == true,
+      deletedFor: rawDeletedFor is List
+          ? rawDeletedFor.whereType<String>().toList()
+          : const <String>[],
       attachment:
           rawAttachment is Map
               ? MessageAttachment.fromMap(rawAttachment)

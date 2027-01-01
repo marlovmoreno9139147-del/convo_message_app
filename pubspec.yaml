@@ -54,6 +54,8 @@ dependencies:
   permission_handler: ^13.1.1
   firebase_ai: ^5.3.0
   firebase_app_check: ^0.5.3
+  firebase_messaging: ^17.2.0
+  flutter_local_notifications: ^23.2.0
 
 dev_dependencies:
   flutter_test:

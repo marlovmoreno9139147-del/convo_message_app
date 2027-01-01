@@ -9,6 +9,7 @@ import 'core/theme/app_colors.dart';
 import 'core/theme/app_theme.dart';
 import 'firebase_options.dart';
 import 'features/auth/screens/auth_gate.dart';
+import 'features/notifications/services/push_notification_service.dart';
 
 import 'core/theme/convo_palette.dart';
 import 'core/theme/theme_controller.dart';
@@ -16,9 +17,11 @@ import 'core/theme/theme_controller.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  PushNotificationService.registerBackgroundHandler();
   await _activateAppCheck();
   await ThemeController.instance.load();
   PresenceService.instance.start();
+  await PushNotificationService.instance.initialize();
   SystemChrome.setSystemUIOverlayStyle(
     const SystemUiOverlayStyle(
       statusBarColor: Colors.transparent,
@@ -60,6 +63,7 @@ class ConvoApp extends StatelessWidget {
       listenable: ThemeController.instance,
       builder: (context, _) {
         return MaterialApp(
+          navigatorKey: PushNotificationService.instance.navigatorKey,
           title: 'Convo',
           debugShowCheckedModeBanner: false,
           theme: AppTheme.light,

@@ -99,16 +99,24 @@ class SharedMediaCollection {
     for (final msg in messages) {
       final type = msg.type.toLowerCase();
       final text = msg.text.trim();
-      if (text.isEmpty) continue;
+      final attachmentUrl = msg.attachment?.url.trim() ?? '';
+      final attachmentFileName = msg.attachment?.fileName.trim() ?? '';
 
       if (type == 'image') {
+        final imageUrl = attachmentUrl.isNotEmpty
+            ? attachmentUrl
+            : (text.startsWith('http') ? text : '');
+        if (imageUrl.isEmpty) continue;
+
         images.add(
           SharedMediaItem(
             messageId: msg.id,
             kind: SharedMediaKind.image,
-            url: text,
-            label: _fileNameOf(text),
-            subtitle: _hostOf(text),
+            url: imageUrl,
+            label: attachmentFileName.isNotEmpty
+                ? attachmentFileName
+                : _fileNameOf(imageUrl),
+            subtitle: _hostOf(imageUrl),
             createdAt: msg.createdAt,
           ),
         );
@@ -116,19 +124,30 @@ class SharedMediaCollection {
       }
 
       if (type == 'file' || type == 'document') {
-        final ext = _extensionOf(text);
+        final fileUrl = attachmentUrl.isNotEmpty
+            ? attachmentUrl
+            : (text.startsWith('http') ? text : '');
+        if (fileUrl.isEmpty) continue;
+
+        final ext = _extensionOf(
+          attachmentFileName.isNotEmpty ? attachmentFileName : fileUrl,
+        );
         documents.add(
           SharedMediaItem(
             messageId: msg.id,
             kind: SharedMediaKind.document,
-            url: text,
-            label: _fileNameOf(text),
+            url: fileUrl,
+            label: attachmentFileName.isNotEmpty
+                ? attachmentFileName
+                : _fileNameOf(fileUrl),
             subtitle: ext.isNotEmpty ? ext.toUpperCase() : 'FILE',
             createdAt: msg.createdAt,
           ),
         );
         continue;
       }
+
+      if (text.isEmpty) continue;
 
       for (final match in _urlRegex.allMatches(text)) {
         final rawUrl = match.group(0);

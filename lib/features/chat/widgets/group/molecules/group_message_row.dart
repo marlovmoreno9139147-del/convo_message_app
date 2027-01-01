@@ -23,7 +23,11 @@ class GroupMessageRow extends StatelessWidget {
     required this.senderName,
     this.senderPhotoUrl,
     this.currentUid,
+    this.isPinned = false,
     this.onReact,
+    this.onPinToggle,
+    this.onDeleteForMe,
+    this.onDeleteForEveryone,
     this.accentColor,
     this.bubbleGradient,
     this.bubbleEffect = ChatBubbleEffect.none,
@@ -44,7 +48,11 @@ class GroupMessageRow extends StatelessWidget {
   final String senderName;
   final String? senderPhotoUrl;
   final String? currentUid;
+  final bool isPinned;
   final ValueChanged<String>? onReact;
+  final VoidCallback? onPinToggle;
+  final VoidCallback? onDeleteForMe;
+  final VoidCallback? onDeleteForEveryone;
   final Color? accentColor;
   final Gradient? bubbleGradient;
   final ChatBubbleEffect bubbleEffect;
@@ -67,7 +75,11 @@ class GroupMessageRow extends StatelessWidget {
       isFirstInGroup: isFirstInGroup,
       isLastInGroup: isLastInGroup,
       currentUid: currentUid,
+      isPinned: isPinned,
       onReact: onReact,
+      onPinToggle: onPinToggle,
+      onDeleteForMe: onDeleteForMe,
+      onDeleteForEveryone: onDeleteForEveryone,
       accentColor: accentColor,
       bubbleGradient: bubbleGradient,
       bubbleEffect: bubbleEffect,

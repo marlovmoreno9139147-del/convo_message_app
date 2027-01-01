@@ -18,6 +18,7 @@ import '../../chat/screens/chat_room_screen.dart';
 import '../../chat/screens/create_group_chat_screen.dart';
 import '../../chat/screens/group_chat_room_screen.dart';
 import '../../chat/screens/new_chat_screen.dart';
+import '../../convo_ai/models/ai_message.dart';
 import '../../convo_ai/screens/convo_ai_screen.dart';
 import '../../convo_ai/services/convo_ai_history_store.dart';
 import '../../convo_ai/widgets/molecules/convo_ai_home_tile.dart';
@@ -1409,21 +1410,35 @@ class _HomeScreenState extends State<HomeScreen>
               },
             ),
             const SizedBox(height: AppSpacing.sm),
-            if (_currentUser != null) ...[
-              ConvoAiHomeTile(
-                currentUid: _currentUser!.uid,
-                timeFormatter: _formatChatListTime,
-                onTap: _handleConvoAiTap,
+            if (_currentUser != null)
+              ValueListenableBuilder<List<AiMessage>>(
+                valueListenable: ConvoAiHistoryStore.instance.listenableFor(
+                  _currentUser!.uid,
+                ),
+                builder: (context, messages, _) {
+                  if (messages.isEmpty) return const SizedBox.shrink();
+                  return Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      ConvoAiHomeTile(
+                        currentUid: _currentUser!.uid,
+                        timeFormatter: _formatChatListTime,
+                        onTap: _handleConvoAiTap,
+                      ),
+                      Divider(
+                        height: 1,
+                        thickness: 1,
+                        indent:
+                            AppSpacing.lg +
+                            ConvoAiHomeTile.avatarSize +
+                            AppSpacing.s12,
+                        endIndent: AppSpacing.lg,
+                        color: palette.cardDivider,
+                      ),
+                    ],
+                  );
+                },
               ),
-              Divider(
-                height: 1,
-                thickness: 1,
-                indent:
-                    AppSpacing.lg + ConvoAiHomeTile.avatarSize + AppSpacing.s12,
-                endIndent: AppSpacing.lg,
-                color: palette.cardDivider,
-              ),
-            ],
             Expanded(child: _buildChatsArea(palette)),
           ],
         );

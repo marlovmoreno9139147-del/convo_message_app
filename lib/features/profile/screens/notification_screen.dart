@@ -202,7 +202,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                                   const SizedBox(width: AppSpacing.s12),
                                   Expanded(
                                     child: Text(
-                                      'Your preferences are saved immediately to your account and will apply automatically once push and in-app alerts are connected.',
+                                      'Your preferences are saved immediately to your account and applied to device notifications.',
                                       style: AppTextStyles.settingsSubtitle
                                           .copyWith(
                                             color: palette.sectionLabel,

@@ -6,6 +6,7 @@ import '../../../core/theme/app_text_styles.dart';
 import '../../../core/theme/convo_palette.dart';
 import '../../../shared/utils/app_snackbar.dart';
 import '../../../shared/widgets/atoms/app_avatar.dart';
+import '../../notifications/services/push_notification_service.dart';
 import '../../profile/models/user_profile.dart';
 import '../../profile/services/profile_service.dart';
 import '../models/chat_message.dart';
@@ -24,6 +25,7 @@ import '../widgets/chat_message_bubble.dart';
 import '../widgets/chat_notice_banner.dart';
 import '../widgets/chat_room_app_bar.dart';
 import '../widgets/message_request_notice.dart';
+import '../widgets/pinned_message_banner.dart';
 import 'chat_info_screen.dart';
 
 class ChatRoomScreen extends StatefulWidget {
@@ -97,6 +99,10 @@ class _ChatRoomScreenState extends State<ChatRoomScreen>
 
   @override
   void dispose() {
+    final chatId = _chatId;
+    if (chatId != null) {
+      PushNotificationService.instance.clearActiveChatId(chatId);
+    }
     WidgetsBinding.instance.removeObserver(this);
     _attachments.dispose();
     _composerController.dispose();
@@ -121,6 +127,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen>
   }
 
   void _attachChat(String chatId) {
+    PushNotificationService.instance.setActiveChatId(chatId);
     setState(() {
       _chatId = chatId;
       _chatThreadStream = _chatService.streamChatThread(chatId);
@@ -183,6 +190,84 @@ class _ChatRoomScreenState extends State<ChatRoomScreen>
     if (latest.senderId != currentUid && latest.id != _lastMarkedMessageId) {
       _lastMarkedMessageId = latest.id;
       _chatService.markChatRead(chatId);
+    }
+  }
+
+  Future<void> _handlePinToggle(ChatMessage message, ChatThread? thread) async {
+    final chatId = _chatId;
+    if (chatId == null) return;
+    final isPinned = thread?.pinnedMessageId == message.id;
+
+    try {
+      if (isPinned) {
+        await _chatService.unpinMessage(chatId);
+        if (!mounted) return;
+        AppSnackBar.showSuccess(context, 'Message unpinned.');
+      } else {
+        await _chatService.pinMessage(chatId: chatId, message: message);
+        if (!mounted) return;
+        AppSnackBar.showSuccess(context, 'Message pinned.');
+      }
+    } on ChatFailure catch (e) {
+      if (!mounted) return;
+      AppSnackBar.showError(context, e.message);
+    } catch (_) {
+      if (!mounted) return;
+      AppSnackBar.showError(context, 'Could not update pinned message.');
+    }
+  }
+
+  Future<void> _handleUnpinBanner() async {
+    final chatId = _chatId;
+    if (chatId == null) return;
+    try {
+      await _chatService.unpinMessage(chatId);
+      if (!mounted) return;
+      AppSnackBar.showSuccess(context, 'Message unpinned.');
+    } on ChatFailure catch (e) {
+      if (!mounted) return;
+      AppSnackBar.showError(context, e.message);
+    } catch (_) {
+      if (!mounted) return;
+      AppSnackBar.showError(context, 'Could not unpin message.');
+    }
+  }
+
+  Future<void> _handleDeleteForMe(ChatMessage message) async {
+    final chatId = _chatId;
+    if (chatId == null) return;
+    try {
+      await _chatService.deleteMessageForMe(
+        chatId: chatId,
+        messageId: message.id,
+      );
+      if (!mounted) return;
+      AppSnackBar.showSuccess(context, 'Message removed for you.');
+    } on ChatFailure catch (e) {
+      if (!mounted) return;
+      AppSnackBar.showError(context, e.message);
+    } catch (_) {
+      if (!mounted) return;
+      AppSnackBar.showError(context, 'Could not delete message.');
+    }
+  }
+
+  Future<void> _handleDeleteForEveryone(ChatMessage message) async {
+    final chatId = _chatId;
+    if (chatId == null) return;
+    try {
+      await _chatService.deleteMessageForEveryone(
+        chatId: chatId,
+        message: message,
+      );
+      if (!mounted) return;
+      AppSnackBar.showSuccess(context, 'Message deleted for everyone.');
+    } on ChatFailure catch (e) {
+      if (!mounted) return;
+      AppSnackBar.showError(context, e.message);
+    } catch (_) {
+      if (!mounted) return;
+      AppSnackBar.showError(context, 'Could not delete message.');
     }
   }
 
@@ -450,7 +535,11 @@ class _ChatRoomScreenState extends State<ChatRoomScreen>
 
             final allMessages = snapshot.data ?? const <ChatMessage>[];
             final visibleServerMessages = allMessages
-                .where((msg) => preference.isMessageVisible(msg.createdAt))
+                .where(
+                  (msg) =>
+                      preference.isMessageVisible(msg.createdAt) &&
+                      !msg.isDeletedFor(_currentUid),
+                )
                 .toList();
 
             _markIncomingReadIfNeeded(visibleServerMessages);
@@ -502,7 +591,11 @@ class _ChatRoomScreenState extends State<ChatRoomScreen>
                       isFirstInGroup: isFirstInGroup,
                       isLastInGroup: isLastInGroup,
                       currentUid: _currentUid,
+                      isPinned: thread?.pinnedMessageId == msg.id,
                       onReact: (emoji) => _handleToggleReaction(msg, emoji),
+                      onPinToggle: () => _handlePinToggle(msg, thread),
+                      onDeleteForMe: () => _handleDeleteForMe(msg),
+                      onDeleteForEveryone: () => _handleDeleteForEveryone(msg),
                       accentColor: accent,
                       bubbleGradient: bubbleGradient,
                       bubbleEffect: theme.effect,
@@ -679,6 +772,11 @@ class _ChatRoomScreenState extends State<ChatRoomScreen>
                         displayNameOverride: peerNickname,
                         onInfoPressed: () => _openChatInfo(peer),
                       ),
+                      if (thread != null && thread.hasPinnedMessage)
+                        PinnedMessageBanner(
+                          text: thread.pinnedMessageText,
+                          onUnpin: _handleUnpinBanner,
+                        ),
                       Expanded(
                         child: _buildMessagesArea(
                           peer,

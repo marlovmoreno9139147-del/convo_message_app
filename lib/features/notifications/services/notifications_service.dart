@@ -299,19 +299,37 @@ class NotificationsService {
         final unreadCount = thread.unreadCountFor(currentUid);
         if (unreadCount > 0) {
           final isMention = thread.lastMessageText.contains('@');
+          final senderUid = thread.isGroup &&
+                  thread.lastMessageSenderId.trim().isNotEmpty
+              ? thread.lastMessageSenderId.trim()
+              : peerUid;
+          final senderInfo = thread.isGroup
+              ? thread.participantInfo[senderUid]
+              : peerInfo;
+          final actorDisplayName =
+              senderInfo?.displayName.trim().isNotEmpty == true
+              ? senderInfo!.displayName.trim()
+              : displayName;
+          final actorPhoto = senderInfo?.hasPhoto == true
+              ? senderInfo!.photoUrl
+              : photoUrl;
+          final groupLabel = thread.groupName.trim().isNotEmpty
+              ? thread.groupName.trim()
+              : 'Group Chat';
+
           result.add(
             AppNotification(
               id: 'chat_unread_${thread.chatId}_$unreadCount',
               type: isMention
                   ? NotificationType.mention
                   : NotificationType.unreadReminder,
-              actorUid: peerUid,
-              actorName: displayName,
-              actorPhotoUrl: photoUrl,
+              actorUid: senderUid,
+              actorName: actorDisplayName,
+              actorPhotoUrl: actorPhoto,
               actionText: isMention
                   ? 'mentioned you in'
                   : 'sent you $unreadCount unread ${unreadCount == 1 ? 'message' : 'messages'} in',
-              targetName: thread.isGroup ? 'Group Chat' : 'Direct Chat',
+              targetName: thread.isGroup ? groupLabel : 'Direct Chat',
               previewText: thread.lastMessageText.isNotEmpty
                   ? '"${thread.lastMessageText}"'
                   : null,
